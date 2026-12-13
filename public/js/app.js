@@ -1,0 +1,286 @@
+// ─────────────────────────────────────────────────────────────
+// JobFit page logic (runs in the browser).
+// It shows things and calls our server. All Claude calls happen on the server.
+// ─────────────────────────────────────────────────────────────
+
+import { callApi } from "./api.js";
+
+// ── State ──
+// For now history is kept in the browser (localStorage). Step 2 moves it to a file on disk.
+const KEY = "jobfit-v1";
+const state = { cv: "", hist: [] };
+let cur = null; // the job you are working on right now
+let busy = false;
+let settings = { approvalScore: 80, maxFixRounds: 2 };
+
+// ── Small helpers ──
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function say(text) { $("msg").textContent = text || ""; }
+function showError(text) {
+  $("alert").textContent = text || "";
+  $("alert").hidden = !text;
+  if (text) $("alert").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function lock(on) {
+  busy = on;
+  ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; });
+}
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    state.cv = saved.cv || "";
+    state.hist = saved.hist || [];
+  } catch { /* ignore broken data */ }
+}
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full */ }
+}
+
+// Add the cost of one server answer to the current job's running total.
+function addCost(usage) {
+  if (!usage) return;
+  const t = cur.usage || { inputTokens: 0, outputTokens: 0, webSearches: 0, costUsd: 0, calls: 0 };
+  cur.usage = {
+    inputTokens: t.inputTokens + usage.inputTokens,
+    outputTokens: t.outputTokens + usage.outputTokens,
+    webSearches: t.webSearches + usage.webSearches,
+    costUsd: Math.round((t.costUsd + usage.costUsd) * 10000) / 10000,
+    calls: t.calls + usage.calls,
+  };
+}
+function renderCost() {
+  const u = cur?.usage;
+  const box = $("cost");
+  box.replaceChildren();
+  if (!u) return;
+  box.append(
+    "Cost of this job so far: ",
+    el("strong", null, `~$${u.costUsd.toFixed(3)}`),
+    ` · ${u.calls} Claude calls · ${u.inputTokens.toLocaleString()} input + ${u.outputTokens.toLocaleString()} output tokens · ${u.webSearches} web searches`,
+  );
+}
+
+// The job text sent to the server with every request.
+function jobPayload() {
+  return { cv: cur.orig, jd: cur.jd, company: cur.company, role: cur.role };
+}
+
+// ── Render the result ──
+function showResult() {
+  $("result").hidden = false;
+  $("rsub").textContent = [cur.role, cur.company].filter(Boolean).join(" at ");
+  $("out").value = cur.cv;
+
+  const changes = $("chg");
+  changes.replaceChildren();
+  cur.changes.forEach((c) => changes.append(el("li", null, c)));
+  if (!cur.changes.length) changes.append(el("li", null, "No change list was returned."));
+
+  const kw = $("kw");
+  kw.replaceChildren();
+  cur.keywords.forEach((k) => kw.append(el("span", "chip", k)));
+  renderCost();
+}
+
+function listBlock(box, title, items, make) {
+  if (!items.length) return;
+  const d = el("div");
+  d.append(el("h3", null, title));
+  const ul = el("ul", "list");
+  items.forEach((i) => ul.append(make(i)));
+  d.append(ul);
+  box.append(d);
+}
+
+function renderReview() {
+  const r = cur.review;
+  const box = $("rv");
+  box.replaceChildren();
+  if (!r) { box.append(el("p", "muted", "Reviewing your CV…")); return; }
+
+  const badge = el("div", "badge " + (r.approved ? "ok" : "warn"));
+  badge.append(el("strong", null, r.approved ? "Approved by the reviewer" : "Not ready yet"), el("span", "score", `${r.score}/100`));
+  box.append(badge);
+  if (r.summary) box.append(el("p", null, r.summary));
+
+  const tagName = { fabrication: "Not in your CV", match: "Match", clarity: "Clarity" };
+  listBlock(box, "Problems to fix", r.problems, (p) => {
+    const li = el("li");
+    li.append(el("span", "tag " + p.type, tagName[p.type] || p.type), document.createTextNode(p.text));
+    return li;
+  });
+  listBlock(box, "Strengths", r.strengths, (s) => el("li", null, s));
+  listBlock(box, "Honest gaps. Add these only if they are true.", r.gaps, (s) => el("li", null, s));
+
+  const bar = el("div", "bar");
+  const roundsLeft = settings.maxFixRounds - (cur.fixRound || 0);
+  if (!r.approved && r.problems.length) {
+    if (roundsLeft > 0) {
+      const fixBtn = el("button", "btn", `Fix these problems (${roundsLeft} left)`);
+      fixBtn.id = "fix"; fixBtn.type = "button"; fixBtn.onclick = fix;
+      bar.append(fixBtn);
+    } else {
+      box.append(el("p", "muted", "Automatic fixing is used up for this job. Edit the CV yourself, then re-check."));
+    }
+  }
+  const re = el("button", "btn ghost", "Re-check my edits");
+  re.id = "recheck"; re.type = "button"; re.onclick = recheck;
+  bar.append(re);
+  box.append(bar);
+  box.append(el("p", "note", "This review is an AI opinion: a safety net, not a guarantee. You are the final approver. Read the CV yourself before you send it."));
+}
+
+// ── History ──
+function snapshot() {
+  const i = state.hist.findIndex((h) => h.id === cur.id);
+  if (i > -1) state.hist[i] = cur; else state.hist.unshift(cur);
+  state.hist = state.hist.slice(0, 50);
+  persist();
+  renderHist();
+}
+
+function renderHist() {
+  const h = $("hist");
+  h.replaceChildren();
+  if (!state.hist.length) { h.append(el("p", "muted", "Each CV you tailor is saved here with its review result.")); return; }
+  state.hist.forEach((it) => {
+    const line = el("div", "hline");
+    const b = el("button", "hrow"); b.type = "button";
+    const t = el("span", "t");
+    t.append(document.createTextNode(it.role || "Untitled role"), el("small", null, [it.company, it.date].filter(Boolean).join(" · ")));
+    const ok = it.review?.approved;
+    b.append(t, el("span", "score", it.review ? `${it.review.score}/100` : "–"),
+      el("span", "pill " + (ok ? "ok" : "warn"), it.review ? (ok ? "Approved" : "Needs work") : "Not reviewed"));
+    b.onclick = () => {
+      cur = it;
+      $("company").value = it.company || ""; $("role").value = it.role || ""; $("jd").value = it.jd || "";
+      showError(""); showResult(); renderReview();
+      $("result").scrollIntoView({ behavior: "smooth" });
+    };
+    const x = el("button", "x", "Remove"); x.type = "button";
+    x.onclick = () => {
+      if (x.dataset.sure !== "1") { x.dataset.sure = "1"; x.textContent = "Remove it?"; return; }
+      state.hist = state.hist.filter((z) => z.id !== it.id);
+      persist(); renderHist();
+    };
+    line.append(b, x);
+    h.append(line);
+  });
+}
+
+// ── Actions ──
+async function start() {
+  if (busy) return;
+  showError("");
+  const cv = $("cv").value.trim();
+  const jd = $("jd").value.trim();
+  if (cv.length < 100) { say("Paste your CV first. It looks too short."); $("cv").focus(); return; }
+  if (jd.length < 100) { say("Paste the full job description first."); $("jd").focus(); return; }
+
+  state.cv = cv; persist();
+  cur = {
+    id: String(Date.now()), date: new Date().toISOString().slice(0, 10),
+    company: $("company").value.trim(), role: $("role").value.trim(),
+    jd, orig: cv, cv: "", changes: [], keywords: [], review: null, fixRound: 0, usage: null,
+  };
+  lock(true); say("Tailoring and reviewing your CV… (about 30–60 seconds)");
+  try {
+    const r = await callApi("tailor", jobPayload());
+    Object.assign(cur, { cv: r.cv, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound });
+    addCost(r.usage);
+    showResult(); renderReview(); snapshot(); say("");
+    $("result").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { say(""); showError(e.message); }
+  lock(false);
+}
+
+async function fix() {
+  if (busy || !cur?.review) return;
+  showError("");
+  lock(true); say("Fixing the problems and reviewing again…");
+  try {
+    const r = await callApi("fix", { ...jobPayload(), problems: cur.review.problems, fixRound: cur.fixRound || 0 });
+    Object.assign(cur, { cv: r.cv, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound });
+    addCost(r.usage);
+    showResult(); renderReview(); snapshot(); say("");
+  } catch (e) { say(""); showError(e.message); }
+  lock(false);
+}
+
+async function recheck() {
+  if (busy || !cur) return;
+  showError("");
+  const text = $("out").value.trim();
+  if (text.length < 100) { say("The CV is too short to review."); return; }
+  lock(true); say("Reviewing your edits…");
+  cur.cv = text; cur.review = null; renderReview();
+  try {
+    const r = await callApi("review", { ...jobPayload(), tailoredCv: text });
+    cur.review = r.review;
+    addCost(r.usage);
+    renderReview(); renderCost(); snapshot(); say("");
+  } catch (e) { say(""); showError(e.message); renderReview(); }
+  lock(false);
+}
+
+// ── Copy and download (plain browser downloads, no special artifact API) ──
+function fileName(ext) {
+  const s = [cur?.company, cur?.role].filter(Boolean).join(" ")
+    .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  return `CV-${s || "tailored"}.${ext}`;
+}
+function download(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = el("a"); a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+$("dtxt").onclick = () => download(fileName("txt"), $("out").value, "text/plain;charset=utf-8");
+$("ddoc").onclick = () => {
+  // A simple HTML file that Word opens as a document.
+  const html = '<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'
+    + escapeHtml($("out").value).replace(/\n/g, "<br>") + "</body></html>";
+  download(fileName("doc"), html, "application/msword");
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("out").value); say("Copied."); }
+  catch { $("out").select(); say("Select the text and copy it with Ctrl+C."); }
+};
+
+// ── Inputs ──
+$("cvfile").onchange = function () {
+  const f = this.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { $("cv").value = String(r.result || ""); state.cv = $("cv").value; persist(); };
+  r.readAsText(f);
+};
+let typingTimer;
+$("cv").oninput = () => { clearTimeout(typingTimer); typingTimer = setTimeout(() => { state.cv = $("cv").value; persist(); }, 400); };
+$("go").onclick = start;
+$("ex").onclick = () => {
+  $("cv").value = ["EXAMPLE CV (not real)", "Dana Levi", "Tel Aviv | dana.example@mail.com", "", "SUMMARY", "Junior web developer with two years of experience building websites for small businesses.", "", "EXPERIENCE", "Web Developer, Studio Pixel (2023-2025)", "- Built 12 responsive websites with HTML, CSS and JavaScript.", "- Moved a client shop from WordPress to a custom React front end.", "- Worked with designers in Figma and fixed accessibility issues.", "", "Customer Support, ShopNow (2021-2023)", "- Answered 40 customer chats per day and wrote the team help articles.", "", "EDUCATION", "B.Sc. Information Systems, 2021", "", "SKILLS", "HTML, CSS, JavaScript, React, Git, Figma, English, Hebrew"].join("\n");
+  $("company").value = "Northwind Apps (example)";
+  $("role").value = "Frontend Developer";
+  $("jd").value = ["Northwind Apps is hiring a Frontend Developer for our product team.", "", "You will build and maintain our customer web app in React and TypeScript, work closely with designers, and care about accessibility and performance.", "", "Requirements:", "- 2+ years of experience with React", "- Strong JavaScript, HTML and CSS", "- Experience working from Figma designs", "- Familiarity with Git and code review", "- Nice to have: TypeScript, automated testing, REST APIs"].join("\n");
+  say("Example loaded. Select Tailor my CV.");
+};
+
+// ── Start up ──
+load();
+$("cv").value = state.cv;
+renderHist();
+callApi("status")
+  .then((s) => {
+    settings = s;
+    if (!s.hasApiKey) showError("No API key found on the server. Copy .env.example to .env, add your ANTHROPIC_API_KEY, and restart with npm start.");
+  })
+  .catch((e) => showError(e.message));
