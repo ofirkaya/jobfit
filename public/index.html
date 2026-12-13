@@ -52,10 +52,12 @@
           <button class="btn ghost" id="dtxt" type="button">Download .txt</button>
           <button class="btn ghost" id="ddoc" type="button">Download Word</button>
         </div>
-        <div><h3>What changed</h3><ul class="list" id="chg"></ul></div>
-        <div><h3>Job keywords now in your CV</h3><div class="chips" id="kw"></div></div>
+        <!-- Folded by default to keep the page short. Click to open. -->
+        <details><summary>What changed <span class="count" id="chgCount"></span></summary><ul class="list" id="chg"></ul></details>
+        <details><summary>Job keywords now in your CV <span class="count" id="kwCount"></span></summary><div class="chips" id="kw"></div></details>
       </div>
-      <div class="card" id="rv" aria-live="polite"></div>
+      <!-- The review panel scrolls inside its own box -->
+      <div class="card scroll" id="rv" aria-live="polite"></div>
     </div>
     <p class="cost" id="cost" style="margin-top:14px"></p>
   </section>
