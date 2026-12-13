@@ -1,0 +1,15 @@
+# Dependencies (re-created by "npm install")
+node_modules/
+
+# Secrets: your API key lives here. NEVER commit it.
+.env
+
+# Your personal data (CV, history, research). Stays on your computer only.
+data/*
+!data/.gitkeep
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

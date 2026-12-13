@@ -1,0 +1,295 @@
+<title>CV Tailor</title>
+<meta name="claude:search" content="A tool that rewrites your CV to match a specific job. Paste your CV and the job description, get a tailored version that only uses facts from your real CV, then an AI reviewer scores it, flags anything invented, lists honest gaps and approves it before you send it. Download as text or Word. Resume tailoring, ATS check, job application helper.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one calm column. Inputs in two panes, result in two panes (CV left, reviewer right), history below. */
+:root{--bg:#f2f5f6;--surf:#fff;--ink:#14232b;--mute:#566b75;--line:#d3dde1;--acc:#0a6c84;--acc-ink:#fff;
+--ok:#137a4e;--warn:#a35f00;--bad:#b3303f;--okbg:#e3f4ec;--warnbg:#fbefd9;--badbg:#fbe6e9;
+--head:"Space Grotesk","Inter",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a1f;--surf:#172429;--ink:#e6eef1;--mute:#98adb6;--line:#2a3b42;--acc:#5cc3dc;--acc-ink:#08181d;--ok:#5fd3a0;--warn:#f2b658;--bad:#ff8f9c;--okbg:#12332a;--warnbg:#36290f;--badbg:#3a1a20;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a1f;--surf:#172429;--ink:#e6eef1;--mute:#98adb6;--line:#2a3b42;--acc:#5cc3dc;--acc-ink:#08181d;--ok:#5fd3a0;--warn:#f2b658;--bad:#ff8f9c;--okbg:#12332a;--warnbg:#36290f;--badbg:#3a1a20;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body)}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1{font:700 clamp(30px,6vw,46px)/1.05 var(--head);letter-spacing:-.02em;margin:0}
+h2{font:700 20px/1.2 var(--head);margin:0}
+h3{font:600 15px/1.3 var(--body);margin:0 0 6px}
+.sub{color:var(--mute);margin:8px 0 0;max-width:60ch}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid>*{min-width:0}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;align-content:start}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+input,textarea,button{font:inherit;color:inherit}
+input[type=text],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:260px;resize:vertical;line-height:1.5}
+#out{min-height:420px;white-space:pre-wrap}
+input[type=file]{font-size:13px;color:var(--mute);max-width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+.btn{background:var(--acc);color:var(--acc-ink);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn[disabled]{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{color:var(--mute);font-size:14px;flex:1;min-width:200px}
+.muted{color:var(--mute);margin:0}
+.badge{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;font-family:var(--head);font-size:18px}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}
+.score{font-variant-numeric:tabular-nums;font-weight:700}
+ul.list{margin:0;padding-left:18px;display:grid;gap:6px}
+ul.plain{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px;margin-right:6px;background:var(--warnbg);color:var(--warn)}
+.tag.fabrication{background:var(--badbg);color:var(--bad)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin:0}
+.hrow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surf);text-align:left;width:100%;cursor:pointer}
+.hrow:hover{border-color:var(--acc)}
+.hrow .t{min-width:0;overflow-wrap:anywhere}
+.hrow small{display:block;color:var(--mute)}
+.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}
+.hwrap{display:grid;gap:8px}
+.hline{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.x{background:transparent;border:1px solid var(--line);border-radius:8px;padding:0 12px;cursor:pointer;color:var(--mute)}
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>CV Tailor</h1>
+    <p class="sub">Paste your CV and a job description. Claude rewrites your CV for that job using only what is true, then a second review checks it and approves it before you send.</p>
+  </header>
+
+  <section aria-label="Your CV and the job" class="grid">
+    <div class="card">
+      <h2>Your CV</h2>
+      <label for="cvfile">Upload a .txt file, or paste below<input id="cvfile" type="file" accept=".txt,.md,text/plain"></label>
+      <label for="cv">CV text<textarea id="cv" placeholder="Paste your full CV as text. If it is a PDF or Word file, open it, select all, copy, and paste here."></textarea></label>
+      <p class="muted">Saved in this browser so you only paste it once.</p>
+    </div>
+    <div class="card">
+      <h2>The job</h2>
+      <div class="row">
+        <label for="company">Company<input id="company" type="text" placeholder="Company name"></label>
+        <label for="role">Job title<input id="role" type="text" placeholder="Job title"></label>
+      </div>
+      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements."></textarea></label>
+    </div>
+  </section>
+  <div class="bar">
+    <button class="btn" id="go" type="button">Tailor my CV</button>
+    <button class="btn ghost" id="ex" type="button">Fill with an example</button>
+    <span class="msg" id="msg" role="status"></span>
+  </div>
+
+  <section id="result" hidden aria-label="Result">
+    <div style="margin-bottom:14px"><h2 id="rtitle">Tailored CV</h2><p class="muted" id="rsub"></p></div>
+    <div class="grid">
+      <div class="card">
+        <label for="out">Tailored CV (you can edit it)<textarea id="out"></textarea></label>
+        <div class="bar">
+          <button class="btn ghost" id="copy" type="button">Copy</button>
+          <button class="btn ghost" id="dtxt" type="button">Download .txt</button>
+          <button class="btn ghost" id="ddoc" type="button">Download Word</button>
+        </div>
+        <div><h3>What changed</h3><ul class="list" id="chg"></ul></div>
+        <div><h3>Job keywords now in your CV</h3><div class="chips" id="kw"></div></div>
+      </div>
+      <div class="card" id="rv" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section aria-label="Saved versions">
+    <h2 style="margin-bottom:12px">Your tailored CVs</h2>
+    <div class="hwrap" id="hist"></div>
+  </section>
+</main>
+
+<script>
+var KEY="cv-tailor-v1",S={cv:"",hist:[]},cur=null,busy=false;
+function $(id){return document.getElementById(id)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function arr(x){return Array.isArray(x)?x.map(String):[]}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function load(){try{var r=JSON.parse(localStorage.getItem(KEY)||"{}");S.cv=r.cv||"";S.hist=r.hist||[]}catch(e){}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function say(t){$("msg").textContent=t||""}
+function lock(on){busy=on;["go","ex"].forEach(function(i){$(i).disabled=on});var f=$("fix"),c=$("recheck");if(f)f.disabled=on;if(c)c.disabled=on}
+async function getSample(){try{return await claude.use("sample")}catch(e){return null}}
+function fail(e){
+  var c=e&&e.code;
+  if(c==="not_granted")say("Claude needs your permission on this page. Select the button again and allow it.");
+  else if(c==="rate_limited")say("Too many requests. Wait a minute and try again.");
+  else say("Something went wrong. Try again in a moment.");
+}
+
+function tailorPrompt(o,feedback){
+  var p=["You are an expert CV writer. Rewrite the ORIGINAL CV so it fits the JOB.",
+  "Rules:",
+  "- Use ONLY facts that appear in the original CV. Never invent employers, job titles, dates, degrees, certificates, tools, skills, numbers or achievements.",
+  "- You may reorder sections and bullets, reword, put the strongest matching experience first, write a short summary built from real facts, and use the job's own terms where the CV genuinely shows that skill.",
+  "- Cut or shorten content that does not help for this job.",
+  "- Plain-text format: section headings in CAPITAL LETTERS, bullets that start with '- ', about one to two pages.",
+  "- Write in the same language as the original CV.",
+  'Reply with ONLY a JSON object: {"cv": "the full tailored CV", "changes": ["short description of each important change"], "keywords": ["keywords from the job that the CV now reflects"]}'];
+  if(feedback&&feedback.length)p.push("A reviewer found these problems in the previous version. Fix all of them: "+feedback.join(" | "));
+  p.push("","JOB TITLE: "+(o.role||"n/a")+" at "+(o.company||"n/a"),"","JOB DESCRIPTION:",o.jd.slice(0,9000),"","ORIGINAL CV:",o.orig.slice(0,12000));
+  return p.join("\n");
+}
+function reviewPrompt(o,text){
+  return ["You are a strict but fair hiring reviewer and fact checker. Compare the ORIGINAL CV, the TAILORED CV and the JOB.",
+  "Check three things:",
+  "1) fabrication: anything in the tailored CV that the original CV does not support (new employer, title, date, degree, tool, number or claim). Mention each one.",
+  "2) match: how well the tailored CV shows the key requirements of the job.",
+  "3) clarity: length, structure, plain format that applicant tracking systems can read.",
+  'Reply with ONLY a JSON object: {"score": integer 0-100, "verdict": "approved" or "needs_work", "summary": "two plain sentences", "strengths": ["..."], "problems": [{"type": "fabrication" or "match" or "clarity", "text": "what is wrong and how to fix it"}], "gaps": ["requirements the job asks for that the real CV does not show"]}',
+  "Approve only if the score is 80 or higher and there is no fabrication.","",
+  "JOB DESCRIPTION:",o.jd.slice(0,9000),"","ORIGINAL CV:",o.orig.slice(0,12000),"","TAILORED CV:",text.slice(0,12000)].join("\n");
+}
+async function tailor(sample,o,fb){
+  var r=await sample.json(tailorPrompt(o,fb),{cache:false});
+  return{cv:String(r.cv||"").trim(),changes:arr(r.changes),keywords:arr(r.keywords)};
+}
+async function review(sample,o,text){
+  var r=await sample.json(reviewPrompt(o,text),{cache:false});
+  var probs=(Array.isArray(r.problems)?r.problems:[]).map(function(p){return{type:String(p&&p.type||"clarity"),text:String(p&&p.text||p||"")}}).filter(function(p){return p.text});
+  var score=Math.max(0,Math.min(100,Math.round(Number(r.score)||0)));
+  var fab=probs.some(function(p){return p.type==="fabrication"});
+  return{score:score,approved:r.verdict==="approved"&&score>=80&&!fab,summary:String(r.summary||""),strengths:arr(r.strengths),problems:probs,gaps:arr(r.gaps)};
+}
+
+function showResult(){
+  $("result").hidden=false;
+  $("rtitle").textContent="Tailored CV";
+  $("rsub").textContent=[cur.role,cur.company].filter(Boolean).join(" at ");
+  $("out").value=cur.cv;
+  var u=$("chg");u.replaceChildren();cur.changes.forEach(function(c){u.append(el("li",null,c))});
+  if(!cur.changes.length)u.append(el("li",null,"No change list was returned."));
+  var k=$("kw");k.replaceChildren();cur.keywords.forEach(function(c){k.append(el("span","chip",c))});
+}
+function listBlock(box,title,items,mk){
+  if(!items.length)return;
+  var d=el("div");d.append(el("h3",null,title));
+  var u=el("ul","list");items.forEach(function(i){u.append(mk(i))});d.append(u);box.append(d);
+}
+function renderReview(){
+  var r=cur.review,box=$("rv");box.replaceChildren();
+  if(!r){box.append(el("p","muted","Reviewing your CV…"));return}
+  var b=el("div","badge "+(r.approved?"ok":"warn"));
+  b.append(el("strong",null,r.approved?"Approved. Ready to send.":"Not ready yet"),el("span","score",r.score+"/100"));
+  box.append(b);
+  if(r.summary)box.append(el("p",null,r.summary));
+  listBlock(box,"Problems to fix",r.problems,function(p){var li=el("li");li.append(el("span","tag "+p.type,p.type==="fabrication"?"Not in your CV":p.type==="match"?"Match":"Clarity"),document.createTextNode(p.text));return li});
+  listBlock(box,"Strengths",r.strengths,function(s){return el("li",null,s)});
+  listBlock(box,"Honest gaps. Add these only if they are true.",r.gaps,function(s){return el("li",null,s)});
+  var bar=el("div","bar");
+  if(!r.approved&&r.problems.length){var f=el("button","btn","Fix these problems");f.id="fix";f.type="button";f.onclick=fix;bar.append(f)}
+  var c=el("button","btn ghost","Re-check my edits");c.id="recheck";c.type="button";c.onclick=recheck;bar.append(c);
+  box.append(bar);
+  box.append(el("p","note","This review is an AI opinion. It is a good safety net, not a guarantee. Read the CV once yourself before you send it."));
+}
+
+function snapshot(){
+  var i=S.hist.findIndex(function(h){return h.id===cur.id});
+  if(i>-1)S.hist[i]=cur;else S.hist.unshift(cur);
+  S.hist=S.hist.slice(0,30);persist();renderHist();
+}
+async function start(){
+  if(busy)return;
+  var cv=$("cv").value.trim(),jd=$("jd").value.trim();
+  if(cv.length<100){say("Paste your CV first. It looks too short.");$("cv").focus();return}
+  if(jd.length<100){say("Paste the full job description first.");$("jd").focus();return}
+  var sample=await getSample();
+  if(!sample){say("Claude is not available on this page right now.");return}
+  S.cv=cv;persist();
+  cur={id:String(Date.now()),date:new Date().toISOString().slice(0,10),company:$("company").value.trim(),role:$("role").value.trim(),jd:jd,orig:cv,cv:"",changes:[],keywords:[],review:null};
+  lock(true);say("Tailoring your CV…");
+  try{
+    var t=await tailor(sample,cur);
+    if(!t.cv)throw{};
+    cur.cv=t.cv;cur.changes=t.changes;cur.keywords=t.keywords;
+    showResult();renderReview();$("result").scrollIntoView({behavior:"smooth"});
+    say("Reviewing the result…");
+    cur.review=await review(sample,cur,cur.cv);
+    renderReview();snapshot();say("");
+  }catch(e){fail(e)}
+  lock(false);
+}
+async function fix(){
+  if(busy||!cur||!cur.review)return;
+  var sample=await getSample();if(!sample){say("Claude is not available on this page right now.");return}
+  lock(true);say("Fixing the problems…");
+  try{
+    var t=await tailor(sample,cur,cur.review.problems.map(function(p){return p.text}));
+    if(!t.cv)throw{};
+    cur.cv=t.cv;cur.changes=t.changes;cur.keywords=t.keywords;cur.review=null;
+    showResult();renderReview();say("Reviewing the new version…");
+    cur.review=await review(sample,cur,cur.cv);
+    renderReview();snapshot();say("");
+  }catch(e){fail(e)}
+  lock(false);
+}
+async function recheck(){
+  if(busy||!cur)return;
+  var text=$("out").value.trim();if(text.length<100){say("The CV is too short to review.");return}
+  var sample=await getSample();if(!sample){say("Claude is not available on this page right now.");return}
+  lock(true);say("Reviewing your edits…");cur.cv=text;cur.review=null;renderReview();
+  try{cur.review=await review(sample,cur,cur.cv);renderReview();snapshot();say("")}catch(e){fail(e)}
+  lock(false);
+}
+
+function renderHist(){
+  var h=$("hist");h.replaceChildren();
+  if(!S.hist.length){h.append(el("p","muted","Each CV you tailor is saved here with its review result."));return}
+  S.hist.forEach(function(it){
+    var line=el("div","hline"),b=el("button","hrow");b.type="button";
+    var t=el("span","t");t.append(document.createTextNode(it.role||"Untitled role"),el("small",null,[it.company,it.date].filter(Boolean).join(" · ")));
+    var sc=el("span","score",it.review?it.review.score+"/100":"–");
+    var ok=it.review&&it.review.approved;
+    b.append(t,sc,el("span","pill "+(ok?"ok":"warn"),it.review?(ok?"Approved":"Needs work"):"Not reviewed"));
+    b.onclick=function(){cur=it;$("company").value=it.company||"";$("role").value=it.role||"";$("jd").value=it.jd||"";showResult();renderReview();$("result").scrollIntoView({behavior:"smooth"})};
+    var x=el("button","x","Remove");x.type="button";
+    x.onclick=function(){
+      if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Remove it?";return}
+      S.hist=S.hist.filter(function(z){return z.id!==it.id});persist();renderHist();
+    };
+    line.append(b,x);h.append(line);
+  });
+}
+
+function fname(ext){
+  var s=[cur&&cur.company,cur&&cur.role].filter(Boolean).join(" ").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"");
+  return "CV-"+(s||"tailored")+"."+ext;
+}
+async function saveFile(name,data,type){
+  var d=null;try{d=await claude.use("downloads")}catch(e){}
+  if(!d){say("Downloads are not available here. Use Copy instead.");return}
+  try{await d.save({filename:name,data:new Blob([data],{type:type})})}catch(e){}
+}
+$("dtxt").onclick=function(){saveFile(fname("txt"),$("out").value,"text/plain;charset=utf-8")};
+$("ddoc").onclick=function(){
+  var h='<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+esc($("out").value).replace(/\n/g,"<br>")+"</body></html>";
+  saveFile(fname("doc"),h,"application/msword");
+};
+$("copy").onclick=async function(){
+  var t=$("out").value;
+  try{await navigator.clipboard.writeText(t);say("Copied.")}catch(e){$("out").select();say("Select and copy the text with Ctrl+C.")}
+};
+$("cvfile").onchange=function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){$("cv").value=String(r.result||"");S.cv=$("cv").value;persist()};r.readAsText(f);
+};
+var tm;$("cv").oninput=function(){clearTimeout(tm);tm=setTimeout(function(){S.cv=$("cv").value;persist()},400)};
+$("go").onclick=start;
+$("ex").onclick=function(){
+  $("cv").value=["EXAMPLE CV (not real)","Dana Levi","Tel Aviv | dana.example@mail.com","","SUMMARY","Junior web developer with two years of experience building websites for small businesses.","","EXPERIENCE","Web Developer, Studio Pixel (2023-2025)","- Built 12 responsive websites with HTML, CSS and JavaScript.","- Moved a client shop from WordPress to a custom React front end.","- Worked with designers in Figma and fixed accessibility issues.","","Customer Support, ShopNow (2021-2023)","- Answered 40 customer chats per day and wrote the team help articles.","","EDUCATION","B.Sc. Information Systems, 2021","","SKILLS","HTML, CSS, JavaScript, React, Git, Figma, English, Hebrew"].join("\n");
+  $("company").value="Northwind Apps (example)";$("role").value="Frontend Developer";
+  $("jd").value=["Northwind Apps is hiring a Frontend Developer for our product team.","","You will build and maintain our customer web app in React and TypeScript, work closely with designers, and care about accessibility and performance.","","Requirements:","- 2+ years of experience with React","- Strong JavaScript, HTML and CSS","- Experience working from Figma designs","- Familiarity with Git and code review","- Nice to have: TypeScript, automated testing, REST APIs"].join("\n");
+  say("Example loaded. Select Tailor my CV.");
+};
+
+load();$("cv").value=S.cv;renderHist();
+</script>
