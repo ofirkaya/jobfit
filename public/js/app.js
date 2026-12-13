@@ -85,6 +85,11 @@ function showResult() {
   const kw = $("kw");
   kw.replaceChildren();
   cur.keywords.forEach((k) => kw.append(el("span", "chip", k)));
+
+  // Show how many items are inside each folded section
+  $("chgCount").textContent = `(${cur.changes.length})`;
+  $("kwCount").textContent = `(${cur.keywords.length})`;
+  $("rv").scrollTop = 0; // start the review panel at the top
   renderCost();
 }
 
