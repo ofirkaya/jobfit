@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobFit</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>JobFit</h1>
+    <p class="sub">Paste your CV and a job description. Claude rewrites your CV for that job using only what is true, then a second review checks it before you send.</p>
+  </header>
+
+  <!-- Big red message for errors (missing key, network, API problems) -->
+  <div class="alert" id="alert" role="alert" hidden></div>
+
+  <section aria-label="Your CV and the job" class="grid">
+    <div class="card">
+      <h2>Your CV</h2>
+      <label for="cvfile">Upload a .txt file, or paste below<input id="cvfile" type="file" accept=".txt,.md,text/plain"></label>
+      <label for="cv">CV text<textarea id="cv" placeholder="Paste your full CV as text. If it is a PDF or Word file, open it, select all, copy, and paste here."></textarea></label>
+    </div>
+    <div class="card">
+      <h2>The job</h2>
+      <div class="row">
+        <label for="company">Company<input id="company" type="text" placeholder="Company name"></label>
+        <label for="role">Job title<input id="role" type="text" placeholder="Job title"></label>
+      </div>
+      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements."></textarea></label>
+    </div>
+  </section>
+
+  <div class="bar">
+    <button class="btn" id="go" type="button">Tailor my CV</button>
+    <button class="btn ghost" id="ex" type="button">Fill with an example</button>
+    <span class="msg" id="msg" role="status"></span>
+  </div>
+
+  <section id="result" hidden aria-label="Result">
+    <div style="margin-bottom:14px">
+      <h2>Tailored CV</h2>
+      <p class="muted" id="rsub"></p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <label for="out">Tailored CV (you can edit it)<textarea id="out"></textarea></label>
+        <div class="bar">
+          <button class="btn ghost" id="copy" type="button">Copy</button>
+          <button class="btn ghost" id="dtxt" type="button">Download .txt</button>
+          <button class="btn ghost" id="ddoc" type="button">Download Word</button>
+        </div>
+        <div><h3>What changed</h3><ul class="list" id="chg"></ul></div>
+        <div><h3>Job keywords now in your CV</h3><div class="chips" id="kw"></div></div>
+      </div>
+      <div class="card" id="rv" aria-live="polite"></div>
+    </div>
+    <p class="cost" id="cost" style="margin-top:14px"></p>
+  </section>
+
+  <section aria-label="Saved versions">
+    <h2 style="margin-bottom:12px">Your tailored CVs</h2>
+    <div class="hwrap" id="hist"></div>
+  </section>
+</main>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

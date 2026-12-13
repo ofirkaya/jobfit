@@ -7,7 +7,39 @@ A personal app that tailors your CV to each job you apply to, using **only facts
 
 Runs locally at http://localhost:3000.
 
-> Setup instructions are added as the app is built. See `docs/prototype/` for the original single-page prototype.
+## Setup
+
+You need **Node.js 22.9 or newer** (`node --version`).
+
+1. **Get an API key.** Go to https://console.anthropic.com (this is separate from a claude.ai subscription), add some credit (e.g. $5), then **API keys → Create key**.
+2. **Save the key.** Copy `.env.example` to `.env` and paste your key after `ANTHROPIC_API_KEY=`. The `.env` file is in `.gitignore`, so it never goes to GitHub. Never paste the key anywhere else.
+3. **Install and run:**
+   ```
+   npm install
+   npm start
+   ```
+4. Open http://localhost:3000
+
+`npm test` runs free tests (no API calls).
+
+## Cost
+
+Using the API costs money. Each "Tailor my CV" makes 2 Claude calls (tailor + review), roughly a few cents with the default model. **Web searches (research agent) cost extra**, on top of tokens. The terminal logs every call's tokens and estimated cost, and the app shows a running total per job. Change the model and limits in `src/config.js`.
+
+## Project structure
+
+```
+src/
+  server.js            starts the web server
+  config.js            model, limits, prices: all settings in one place
+  routes/api.js        URLs the browser calls
+  lib/claude.js        the only file that talks to Claude (logging, friendly errors)
+  workflow/            FIXED WORKFLOW: tailor → review → fix (not an agent)
+public/                the web page (HTML, CSS, JS)
+tests/                 free automated tests
+data/                  your personal data (never committed)
+docs/prototype/        the original single-page prototype
+```
 
 ## Branches
 

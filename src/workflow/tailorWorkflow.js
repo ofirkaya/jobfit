@@ -1,0 +1,125 @@
+// ─────────────────────────────────────────────────────────────
+// The FIXED WORKFLOW. Not an agent: the steps are always the same,
+// in the same order, and the code (not Claude) decides what happens next.
+//
+//   startJob():  tailor → review
+//   fixJob():    tailor again with the reviewer's problems → review   (max N rounds)
+//   recheck():   review only (after you edited the CV yourself)
+// ─────────────────────────────────────────────────────────────
+
+import { config } from "../config.js";
+import { askClaudeForJson, FriendlyError } from "../lib/claude.js";
+import {
+  TAILOR_SYSTEM,
+  TAILOR_SCHEMA,
+  tailorPrompt,
+  reviewSystem,
+  reviewPrompt,
+  REVIEW_SCHEMA,
+} from "./prompts.js";
+
+// Check the inputs before spending any money on API calls.
+export function validateJob(job) {
+  const cv = String(job?.cv || "").trim();
+  const jd = String(job?.jd || "").trim();
+  if (cv.length < 100) throw new FriendlyError("Paste your CV first. It looks too short.", 400);
+  if (jd.length < 100) throw new FriendlyError("Paste the full job description first.", 400);
+  if (cv.length > config.maxCvChars) {
+    throw new FriendlyError(`Your CV is very long (${cv.length} characters). The limit is ${config.maxCvChars}. Please shorten it.`, 400);
+  }
+  if (jd.length > config.maxJobChars) {
+    throw new FriendlyError(`The job description is very long (${jd.length} characters). The limit is ${config.maxJobChars}. Please paste only the relevant part.`, 400);
+  }
+  return {
+    cv,
+    jd,
+    company: String(job.company || "").trim(),
+    role: String(job.role || "").trim(),
+  };
+}
+
+// Step: tailor
+async function tailor(job, reviewerProblems) {
+  const { data, usage } = await askClaudeForJson({
+    label: reviewerProblems?.length ? "fix" : "tailor",
+    system: TAILOR_SYSTEM,
+    prompt: tailorPrompt(job, reviewerProblems),
+    schema: TAILOR_SCHEMA,
+  });
+  const cv = String(data.cv || "").trim();
+  if (!cv) throw new FriendlyError("Claude returned an empty CV. Please try again.", 502);
+  return { tailored: { cv, changes: data.changes || [], keywords: data.keywords || [] }, usage };
+}
+
+// Step: review. The APPROVAL RULE is decided here in code, not by Claude alone.
+async function review(job, tailoredCv) {
+  const { data, usage } = await askClaudeForJson({
+    label: "review",
+    system: reviewSystem(config.approvalScore),
+    prompt: reviewPrompt(job, tailoredCv),
+    schema: REVIEW_SCHEMA,
+  });
+  const score = Math.max(0, Math.min(100, Math.round(Number(data.score) || 0)));
+  const problems = (data.problems || []).filter((p) => p && p.text);
+  const hasFabrication = problems.some((p) => p.type === "fabrication");
+  const approved = data.verdict === "approved" && score >= config.approvalScore && !hasFabrication;
+  return {
+    review: {
+      score,
+      approved,
+      summary: data.summary || "",
+      strengths: data.strengths || [],
+      problems,
+      gaps: data.gaps || [],
+    },
+    usage,
+  };
+}
+
+// Add up the usage of several calls.
+function addUsage(...list) {
+  return list.reduce(
+    (sum, u) => ({
+      inputTokens: sum.inputTokens + u.inputTokens,
+      outputTokens: sum.outputTokens + u.outputTokens,
+      webSearches: sum.webSearches + u.webSearches,
+      costUsd: Math.round((sum.costUsd + u.costUsd) * 10000) / 10000,
+      calls: sum.calls + 1,
+    }),
+    { inputTokens: 0, outputTokens: 0, webSearches: 0, costUsd: 0, calls: 0 },
+  );
+}
+
+// ── The three public actions ────────────────────────────────
+
+export async function startJob(rawJob) {
+  const job = validateJob(rawJob);
+  const t = await tailor(job, []);
+  const r = await review(job, t.tailored.cv);
+  return { ...t.tailored, review: r.review, fixRound: 0, usage: addUsage(t.usage, r.usage) };
+}
+
+export async function fixJob(rawJob, { problems, fixRound }) {
+  const job = validateJob(rawJob);
+  const round = Number(fixRound) || 0;
+  if (round >= config.maxFixRounds) {
+    throw new FriendlyError(
+      `Automatic fixing already ran ${config.maxFixRounds} times. Edit the CV yourself and use "Re-check my edits".`,
+      400,
+    );
+  }
+  const problemTexts = (problems || []).map((p) => String(p?.text || p)).filter(Boolean);
+  if (!problemTexts.length) throw new FriendlyError("There are no problems to fix.", 400);
+
+  const t = await tailor(job, problemTexts);
+  const r = await review(job, t.tailored.cv);
+  return { ...t.tailored, review: r.review, fixRound: round + 1, usage: addUsage(t.usage, r.usage) };
+}
+
+export async function recheck(rawJob, tailoredCv) {
+  const job = validateJob(rawJob);
+  const text = String(tailoredCv || "").trim();
+  if (text.length < 100) throw new FriendlyError("The CV is too short to review.", 400);
+  const r = await review(job, text);
+  return { review: r.review, usage: addUsage(r.usage) };
+}
