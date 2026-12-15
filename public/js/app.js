@@ -4,6 +4,8 @@
 // ─────────────────────────────────────────────────────────────
 
 import { callApi } from "./api.js";
+import { renderCvPage, renderPlainPage, setByPath, printCvAsPdf } from "./cvTemplate.js";
+import { cvDocToText } from "/shared/cvDocument.js";
 
 // ── State ──
 // Your CV and history are saved by the server in data/jobfit.json.
@@ -92,7 +94,7 @@ function jobPayload() {
 function showResult() {
   $("result").hidden = false;
   $("rsub").textContent = [cur.role, cur.company].filter(Boolean).join(" at ");
-  $("out").value = cur.cv;
+  renderPreview();
 
   const changes = $("chg");
   changes.replaceChildren();
@@ -108,6 +110,36 @@ function showResult() {
   $("kwCount").textContent = `(${cur.keywords.length})`;
   $("rv").scrollTop = 0; // start the review panel at the top
   renderCost();
+}
+
+// ── The designed CV preview ──
+// Old versions (saved before the template) only have plain text, so they show as plain text.
+function renderPreview() {
+  const box = $("preview");
+  const page = cur.cvDoc
+    ? renderCvPage(cur.cvDoc, { editable: true, onEdit: onCvEdit })
+    : renderPlainPage(cur.cv);
+  box.replaceChildren(page);
+  box.scrollTop = 0;
+  fitPreview();
+}
+
+// Scale the A4 page (794px wide) down so it fits the card.
+function fitPreview() {
+  const box = $("preview");
+  const page = box.querySelector(".cv-page");
+  if (page && box.clientWidth) page.style.zoom = Math.min(1, (box.clientWidth - 22) / 794);
+}
+window.addEventListener("resize", fitPreview);
+
+// You edited a text in the preview: update the CV, mark the review as out of date, save.
+let editTimer;
+function onCvEdit(path, text) {
+  setByPath(cur.cvDoc, path, text);
+  cur.cv = cvDocToText(cur.cvDoc);
+  if (!cur.editedSinceReview) { cur.editedSinceReview = true; renderReview(); }
+  clearTimeout(editTimer);
+  editTimer = setTimeout(() => saveVersion(cur), 800);
 }
 
 function listBlock(box, title, items, make) {
@@ -173,6 +205,9 @@ function renderReview() {
   const badge = el("div", "badge " + (r.approved ? "ok" : "warn"));
   badge.append(el("strong", null, r.approved ? "Approved by the reviewer" : "Not ready yet"), el("span", "score", `${r.score}/100`));
   box.append(badge);
+  if (cur.editedSinceReview) {
+    box.append(el("p", "edited-note", "You edited the CV after this review. Select \"Re-check my edits\" to review the new text."));
+  }
   if (r.summary) box.append(el("p", null, r.summary));
 
   renderProblems(box, r.problems);
@@ -249,12 +284,12 @@ async function start() {
   cur = {
     id: String(Date.now()), date: new Date().toISOString().slice(0, 10),
     company: $("company").value.trim(), role: $("role").value.trim(),
-    jd, orig: cv, cv: "", changes: [], keywords: [], review: null, fixRound: 0, usage: null,
+    jd, orig: cv, cv: "", cvDoc: null, changes: [], keywords: [], review: null, fixRound: 0, usage: null, editedSinceReview: false,
   };
   lock(true); say("Tailoring and reviewing your CV… (about 30–60 seconds)");
   try {
     const r = await callApi("tailor", jobPayload());
-    Object.assign(cur, { cv: r.cv, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound });
+    Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false });
     addCost(r.usage);
     showResult(); renderReview(); snapshot(); say("");
     $("result").scrollIntoView({ behavior: "smooth" });
@@ -267,8 +302,8 @@ async function fix() {
   showError("");
   lock(true); say("Fixing the problems and reviewing again…");
   try {
-    const r = await callApi("fix", { ...jobPayload(), problems: cur.review.problems, fixRound: cur.fixRound || 0 });
-    Object.assign(cur, { cv: r.cv, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound });
+    const r = await callApi("fix", { ...jobPayload(), problems: cur.review.problems, fixRound: cur.fixRound || 0, cvDoc: cur.cvDoc, tailoredCv: cur.cv });
+    Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false });
     addCost(r.usage);
     showResult(); renderReview(); snapshot(); say("");
   } catch (e) { say(""); showError(e.message); }
@@ -278,16 +313,17 @@ async function fix() {
 async function recheck() {
   if (busy || !cur) return;
   showError("");
-  const text = $("out").value.trim();
-  if (text.length < 100) { say("The CV is too short to review."); return; }
+  if ((cur.cv || "").trim().length < 100) { say("The CV is too short to review."); return; }
   lock(true); say("Reviewing your edits…");
-  cur.cv = text; cur.review = null; renderReview();
+  const before = cur.review;
+  cur.review = null; renderReview();
   try {
-    const r = await callApi("review", { ...jobPayload(), tailoredCv: text });
+    const r = await callApi("review", { ...jobPayload(), cvDoc: cur.cvDoc, tailoredCv: cur.cv });
     cur.review = r.review;
+    cur.editedSinceReview = false;
     addCost(r.usage);
     renderReview(); renderCost(); snapshot(); say("");
-  } catch (e) { say(""); showError(e.message); renderReview(); }
+  } catch (e) { say(""); showError(e.message); cur.review = before; renderReview(); }
   lock(false);
 }
 
@@ -306,16 +342,25 @@ function download(name, data, type) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 }
-$("dtxt").onclick = () => download(fileName("txt"), $("out").value, "text/plain;charset=utf-8");
+$("dpdf").onclick = () => {
+  if (!cur) return;
+  if (!cur.cvDoc) { say("This older version has no design yet. Tailor it again to get the PDF."); return; }
+  // Suggested file name, e.g. "Ofir-Kaya-CV-Northwind-Apps"
+  const who = (cur.cvDoc.name || "").replace(/[^\p{L}\p{N}]+/gu, "-");
+  const title = fileName("pdf").replace(/^CV-/, `${who ? who + "-" : ""}CV-`).replace(/\.pdf$/, "");
+  if (printCvAsPdf(cur.cvDoc, title)) say('In the print window, choose "Save as PDF" as the printer.');
+  else showError("Your browser blocked the new tab. Allow pop-ups for localhost and try again.");
+};
+$("dtxt").onclick = () => download(fileName("txt"), cur?.cv || "", "text/plain;charset=utf-8");
 $("ddoc").onclick = () => {
   // A simple HTML file that Word opens as a document.
   const html = '<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'
-    + escapeHtml($("out").value).replace(/\n/g, "<br>") + "</body></html>";
+    + escapeHtml(cur?.cv || "").replace(/\n/g, "<br>") + "</body></html>";
   download(fileName("doc"), html, "application/msword");
 };
 $("copy").onclick = async () => {
-  try { await navigator.clipboard.writeText($("out").value); say("Copied."); }
-  catch { $("out").select(); say("Select the text and copy it with Ctrl+C."); }
+  try { await navigator.clipboard.writeText(cur?.cv || ""); say("Copied the CV text."); }
+  catch { say("Copying is blocked in this browser. Use Download .txt instead."); }
 };
 
 // ── Inputs ──

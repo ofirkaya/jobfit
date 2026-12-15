@@ -15,6 +15,7 @@ const app = express();
 
 app.use(express.json({ limit: "2mb" })); // read JSON bodies (CVs can be long)
 app.use(express.static(path.join(here, "..", "public"))); // the web page
+app.use("/shared", express.static(path.join(here, "shared"))); // code shared by server and page
 app.use("/api", api);
 
 // Unknown /api/... URL

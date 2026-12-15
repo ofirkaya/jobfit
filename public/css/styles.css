@@ -83,3 +83,11 @@ ul.problems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 
 /* Keep the score badge visible while scrolling the review panel */
 #rv .badge{position:sticky;top:-16px;z-index:1}
+
+/* CV preview: the A4 page is scaled down to fit the card and scrolls inside */
+.preview-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.preview-head h3{margin:0}
+.small{font-size:12px}
+.cv-preview{height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#e9edef;padding:10px}
+.cv-preview .cv-page{box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.edited-note{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn)}

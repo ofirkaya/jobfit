@@ -1,0 +1,78 @@
+/* ─────────────────────────────────────────────────────────────
+   CV design template (copied from my own CV design).
+   One A4 page = 794 × 1123 px. Used for the preview AND the PDF.
+   Change colors/sizes here to adjust the design everywhere.
+   ───────────────────────────────────────────────────────────── */
+
+.cv-page{
+  --cv-ink:#595959;       /* body text */
+  --cv-dark:#4a4a4a;      /* name, job titles */
+  --cv-line:#d9d9d9;      /* heading underlines */
+  --cv-divider:#e6e6e6;   /* vertical line between columns */
+  --cv-head-bg:#f4f4f4;   /* grey header band */
+  width:794px;min-height:1123px;margin:0 auto;background:#fff;color:var(--cv-ink);
+  font-family:"Montserrat",Arial,Helvetica,sans-serif;font-size:13px;line-height:1.38;
+  box-sizing:border-box;text-align:left;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact; /* print the grey header band */
+}
+.cv-page *{box-sizing:border-box}
+
+/* ── Header band: name + headline on the left, contact on the right ── */
+.cv-head{background:var(--cv-head-bg);min-height:142px;display:flex;justify-content:space-between;align-items:center;
+  gap:24px;padding:18px 34px 18px 28px;border-bottom:1px solid #ececec}
+.cv-name{font-size:37px;font-weight:400;letter-spacing:.5px;line-height:1.1;color:var(--cv-dark);text-transform:uppercase;margin:0}
+.cv-headline{font-size:18.5px;font-weight:400;letter-spacing:.3px;color:var(--cv-ink);text-transform:uppercase;margin:8px 0 0}
+.cv-contact{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:13px;flex:0 0 auto;min-width:240px}
+.cv-contact li{display:flex;align-items:center;gap:8px}
+.cv-contact svg{width:13px;height:13px;flex:0 0 13px;fill:var(--cv-dark)}
+
+/* ── Two columns with a thin divider ── */
+.cv-body{display:grid;grid-template-columns:286px 1fr;padding:22px 0 16px}
+.cv-left{padding:0 8px 0 38px}
+.cv-right{padding:0 21px 0 23px}
+/* The thin divider starts at the second left section (Skills), like the original,
+   so a long education title can use the full width on one line. */
+.cv-left .cv-section{margin-bottom:0;padding-bottom:20px}
+.cv-left .cv-section+.cv-section{margin-right:-8px;padding-right:8px;border-right:1px solid var(--cv-divider)}
+
+.cv-section{margin-bottom:24px}
+.cv-h{font-size:17px;font-weight:700;letter-spacing:1.3px;color:var(--cv-ink);text-transform:uppercase;
+  margin:0 0 10px;padding-bottom:5px;border-bottom:1px solid var(--cv-line)}
+.cv-left .cv-h{width:190px}
+
+/* Education (also awards and courses) */
+.cv-edu{margin-bottom:6px}
+.cv-edu-title{font-weight:700;white-space:nowrap}
+.cv-edu-line{display:block}
+
+/* Skills: bold group name with a bullet, then a spaced line of items */
+.cv-skill{margin-bottom:16px}
+.cv-skill-group{font-size:12.5px;font-weight:700;text-transform:uppercase;color:var(--cv-dark)}
+.cv-skill-group::before{content:"• "}
+.cv-skill-items{line-height:25px;padding-left:6px;margin-top:2px}
+
+.cv-lang{display:block}
+
+/* Summary + jobs */
+.cv-summary{margin:0}
+.cv-job{margin-bottom:12px}
+.cv-job-title{font-size:14.5px;font-weight:700;color:var(--cv-dark)}
+.cv-job-meta{margin:2px 0 3px}
+.cv-bullets{margin:0;padding-left:16px}
+.cv-bullets li{margin:0 0 1px;padding-left:2px}
+
+/* ── Editing in the app: show what can be clicked ── */
+.cv-page [data-path]{border-radius:2px;outline:none}
+.cv-page.editable [data-path]:hover{background:#fff7d6}
+.cv-page.editable [data-path]:focus{background:#fff1b8;box-shadow:0 0 0 2px #f5d565}
+
+/* Old versions saved before the template existed: plain text only */
+.cv-plain{white-space:pre-wrap;padding:38px;font-family:inherit;margin:0}
+
+/* ── Printing / Save as PDF ── */
+@page{size:A4;margin:0}
+@media print{
+  html,body{margin:0;padding:0;background:#fff}
+  .cv-page{margin:0;min-height:auto}
+  .cv-job,.cv-edu,.cv-skill{break-inside:avoid}
+}

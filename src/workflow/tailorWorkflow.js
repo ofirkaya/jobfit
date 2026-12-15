@@ -17,6 +17,7 @@ import {
   reviewPrompt,
   REVIEW_SCHEMA,
 } from "./prompts.js";
+import { normalizeCvDoc, cvDocToText } from "../shared/cvDocument.js";
 
 // Check the inputs before spending any money on API calls.
 export function validateJob(job) {
@@ -38,17 +39,24 @@ export function validateJob(job) {
   };
 }
 
-// Step: tailor
-async function tailor(job, reviewerProblems) {
+// Step: tailor. Returns the CV in parts (cvDoc, for the design template)
+// and as plain text (cv, for the reviewer, Copy and .txt).
+async function tailor(job, reviewerProblems = [], previousCvText = "") {
   const { data, usage } = await askClaudeForJson({
-    label: reviewerProblems?.length ? "fix" : "tailor",
+    label: reviewerProblems.length ? "fix" : "tailor",
     system: TAILOR_SYSTEM,
-    prompt: tailorPrompt(job, reviewerProblems),
+    prompt: tailorPrompt(job, reviewerProblems, previousCvText),
     schema: TAILOR_SCHEMA,
   });
-  const cv = String(data.cv || "").trim();
-  if (!cv) throw new FriendlyError("Claude returned an empty CV. Please try again.", 502);
-  return { tailored: { cv, changes: data.changes || [], keywords: data.keywords || [] }, usage };
+  const cvDoc = normalizeCvDoc(data.cvDoc);
+  const cv = cvDocToText(cvDoc);
+  if (cv.length < 50) throw new FriendlyError("Claude returned an empty CV. Please try again.", 502);
+  return { tailored: { cvDoc, cv, changes: data.changes || [], keywords: data.keywords || [] }, usage };
+}
+
+// The CV the browser sends back: the parts (cvDoc) if it has them, otherwise plain text.
+function tailoredText({ cvDoc, tailoredCv }) {
+  return cvDoc ? cvDocToText(cvDoc) : String(tailoredCv || "").trim();
 }
 
 // Severity order: critical first, then major, then minor.
@@ -118,7 +126,7 @@ export async function startJob(rawJob) {
   return { ...t.tailored, review: r.review, fixRound: 0, usage: addUsage(t.usage, r.usage) };
 }
 
-export async function fixJob(rawJob, { problems, fixRound }) {
+export async function fixJob(rawJob, { problems, fixRound, cvDoc, tailoredCv }) {
   const job = validateJob(rawJob);
   const round = Number(fixRound) || 0;
   if (round >= config.maxFixRounds) {
@@ -130,14 +138,15 @@ export async function fixJob(rawJob, { problems, fixRound }) {
   const cleanProblems = normalizeProblems(problems);
   if (!cleanProblems.length) throw new FriendlyError("There are no problems to fix.", 400);
 
-  const t = await tailor(job, cleanProblems);
+  // The previous version is sent along, so Claude fixes it instead of starting over.
+  const t = await tailor(job, cleanProblems, tailoredText({ cvDoc, tailoredCv }));
   const r = await review(job, t.tailored.cv);
   return { ...t.tailored, review: r.review, fixRound: round + 1, usage: addUsage(t.usage, r.usage) };
 }
 
-export async function recheck(rawJob, tailoredCv) {
+export async function recheck(rawJob, { cvDoc, tailoredCv }) {
   const job = validateJob(rawJob);
-  const text = String(tailoredCv || "").trim();
+  const text = tailoredText({ cvDoc, tailoredCv });
   if (text.length < 100) throw new FriendlyError("The CV is too short to review.", 400);
   const r = await review(job, text);
   return { review: r.review, usage: addUsage(r.usage) };
