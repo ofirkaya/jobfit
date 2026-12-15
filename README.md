@@ -26,6 +26,18 @@ You need **Node.js 22.9 or newer** (`node --version`).
 
 Your base CV and every tailored version (company, role, date, tailored CV, review score, approved or not) are saved in `data/jobfit.json` on your computer. Nothing is lost when you close the browser. The `data/` folder is never uploaded to GitHub. To back up your history, copy that file.
 
+## Company research (optional)
+
+Before tailoring, select **Research the company**. A research agent searches the web by itself and writes a short brief: what the company does, size and industry, culture, tech stack, role keywords, recent news and what the role usually needs.
+
+- **Limits** (in `src/config.js`): at most 10 web searches, 5 pages read and 3 minutes per run.
+- **Sources are checked by code:** a fact is kept only if it points to a page the agent really saw. "No public information found" is a normal answer; the agent never guesses.
+- **Unclear company** (two companies with the same name): the agent stops and asks. Add the company website, then research again.
+- **Job link:** if given, the agent tries to read it. If it cannot (for example LinkedIn needs a login), the app asks you to paste the description.
+- **Editable:** correct the brief before tailoring. It only guides what to emphasize. It never adds anything to your CV; tools the company uses that your CV does not show become "honest gaps".
+- **Saved per company:** applying to another role at the same company reuses it for free. **Research again** runs a fresh (paid) search.
+- Web page content is treated as data, never as instructions.
+
 ## Your CV design and PDF
 
 Tailored CVs are placed into a fixed design template (`public/css/cv-template.css`), copied from the owner's own CV: grey header, two columns, Montserrat font. Only the words change, never the design.
@@ -36,7 +48,7 @@ Tailored CVs are placed into a fixed design template (`public/css/cv-template.cs
 
 ## Cost
 
-Using the API costs money. Each "Tailor my CV" makes 2 Claude calls (tailor + review), roughly a few cents with the default model. **Web searches (research agent) cost extra**, on top of tokens. The terminal logs every call's tokens and estimated cost, and the app shows a running total per job. Change the model and limits in `src/config.js`.
+Using the API costs money. Each "Tailor my CV" makes 2 Claude calls (tailor + review), about 2–5 cents with the default model. **Research costs extra:** web search is $10 per 1,000 searches (1 cent each) plus the tokens for reading results, usually 10–30 cents per research. Reading a web page has no extra charge beyond tokens. The terminal logs every call's tokens and estimated cost, and the app shows a running total per job. Change the model and limits in `src/config.js`.
 
 ## Project structure
 
@@ -47,6 +59,7 @@ src/
   routes/api.js        URLs the browser calls
   lib/claude.js        the only file that talks to Claude (logging, friendly errors)
   workflow/            FIXED WORKFLOW: tailor → review → fix (not an agent)
+  research/            RESEARCH AGENT: searches the web by itself, within hard limits
   storage/store.js     saves your CV and history to data/jobfit.json
   shared/cvDocument.js the CV split into parts; used by both server and page
 public/                the web page (HTML, CSS, JS) and the CV design template

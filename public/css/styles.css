@@ -91,3 +91,16 @@ ul.problems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .cv-preview{height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#e9edef;padding:10px}
 .cv-preview .cv-page{box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .edited-note{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn)}
+
+/* Research panel */
+.research-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.research-head p{margin:4px 0 0}
+#brief{height:240px;font-size:13px}
+#rBody{display:grid;gap:10px}
+#rBody[hidden]{display:none}
+label.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);font-weight:500}
+.notice{padding:10px 12px;border-radius:8px;font-size:14px;display:grid;gap:6px}
+.notice.warn{background:var(--warnbg);color:var(--warn)}
+.notice.ok{background:var(--okbg);color:var(--ok)}
+.notice ul{margin:0;padding-left:18px}
+.notice a{color:inherit}

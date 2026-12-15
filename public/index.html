@@ -30,7 +30,33 @@
         <label for="company">Company<input id="company" type="text" placeholder="Company name"></label>
         <label for="role">Job title<input id="role" type="text" placeholder="Job title"></label>
       </div>
-      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements."></textarea></label>
+      <div class="row">
+        <label for="jobUrl">Job link (optional)<input id="jobUrl" type="url" placeholder="https://… link to the job post"></label>
+        <label for="website">Company website (optional)<input id="website" type="url" placeholder="Helps find the right company"></label>
+      </div>
+      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements. If you research with a job link, this can be filled in for you."></textarea></label>
+    </div>
+  </section>
+
+  <!-- RESEARCH AGENT (optional). Logic in js/research.js -->
+  <section class="card" id="research" aria-label="Company research">
+    <div class="research-head">
+      <div>
+        <h2>Company research <span class="muted small">(optional)</span></h2>
+        <p class="muted small" id="rStatus">Enter the company name, then research it, or skip this and tailor straight away.</p>
+      </div>
+      <div class="bar">
+        <button class="btn ghost" id="rGo" type="button">Research the company</button>
+      </div>
+    </div>
+    <p class="muted small" id="rCostNote">Uses up to 10 web searches. Usually 10–30 cents and up to 3 minutes.</p>
+    <div id="rAlerts"></div>
+    <div id="rBody" hidden>
+      <label for="brief">Research brief. You can correct it before it is used. It only guides what to emphasize; it never adds anything to your CV.
+        <textarea id="brief" spellcheck="true"></textarea>
+      </label>
+      <label class="check"><input type="checkbox" id="rUse"> Use this research when tailoring</label>
+      <details><summary>Searches the agent made <span class="count" id="rQCount"></span></summary><ul class="list" id="rQueries"></ul></details>
     </div>
   </section>
 

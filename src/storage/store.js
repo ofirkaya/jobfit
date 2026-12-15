@@ -7,7 +7,7 @@
 //   "baseCv":   "your CV text",
 //   "history":  [ { id, date, company, role, jd, orig, cv, changes, keywords,
 //                   review, fixRound, usage, researchBrief }, ... ]   newest first
-//   "research": { }   saved research briefs per company (used from step 3)
+//   "research": { "<company>": { company, createdAt, sections, sources, briefText, ... } }
 // }
 // ─────────────────────────────────────────────────────────────
 
@@ -21,6 +21,11 @@ const DEFAULT_FILE = process.env.JOBFIT_DATA_FILE || path.join(here, "..", "..",
 const MAX_HISTORY = 500;
 
 const EMPTY = () => ({ baseCv: "", history: [], research: {} });
+
+// "Acme Inc." and " acme   inc " are the same company key.
+export function companyKey(name) {
+  return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
 
 export function createStore(file = DEFAULT_FILE) {
   // All writes go through this chain, one after another, so two saves can never mix.
@@ -86,6 +91,22 @@ export function createStore(file = DEFAULT_FILE) {
         const before = d.history.length;
         d.history = d.history.filter((h) => h.id !== id);
         return before !== d.history.length;
+      }),
+
+    // ── Saved research, one per company (so another role at the same company can reuse it) ──
+    getResearch: async (company) => (await read()).research[companyKey(company)] || null,
+
+    saveResearch: (research) =>
+      update((d) => { d.research[companyKey(research.company)] = research; }),
+
+    // Save your edits to the brief text. Returns false if there is no saved research.
+    updateResearchText: (company, briefText) =>
+      update((d) => {
+        const r = d.research[companyKey(company)];
+        if (!r) return false;
+        r.briefText = briefText;
+        r.editedAt = new Date().toISOString();
+        return true;
       }),
 
     // One-time move of old browser data into the file. Only adds versions we don't have yet.

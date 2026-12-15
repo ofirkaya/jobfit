@@ -30,10 +30,14 @@ export const config = {
   maxCvChars: 25000,
   maxJobChars: 20000,
 
-  // ── Research agent (used from step 3) ──
+  // ── Research agent ──
+  // The agent decides by itself what to search, but ALWAYS inside these limits.
   research: {
-    maxSearches: 10, // hard limit on web searches per research run
-    timeoutMs: 180000, // stop the research after 3 minutes
+    maxSearches: 10, // hard limit on web searches per research run (each costs ~1 cent)
+    maxFetches: 5, // max web pages it may open and read (no extra charge, only tokens)
+    fetchMaxTokens: 15000, // a page longer than this is cut (keeps token cost down)
+    maxResumes: 4, // the API may pause a long research; we continue at most this many times
+    timeoutMs: 180000, // stop the whole research after 3 minutes
   },
 
   // ── Prices in US dollars, used only to SHOW an estimate in the app. ──
