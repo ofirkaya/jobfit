@@ -64,5 +64,22 @@ details{border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;font-weight:600}
 summary .count{color:var(--mute);font-weight:400}
 details>ul,details>.chips{margin-top:8px}
+/* Problem severity colors: red = critical, orange = major, blue = minor */
+:root{--info:#1f5fa8;--infobg:#e4eefa}
+@media (prefers-color-scheme:dark){:root{--info:#8bb8f0;--infobg:#17283d}}
+.sevcounts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sevcount{font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px}
+ul.problems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.problem{display:grid;gap:4px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);border-left-width:5px}
+.ptags{display:flex;gap:6px;flex-wrap:wrap}
+.sev{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:5px;padding:1px 7px}
+.ptype{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 7px}
+.critical.problem{border-left-color:var(--bad);background:var(--badbg)}
+.major.problem{border-left-color:var(--warn)}
+.minor.problem{border-left-color:var(--info)}
+.sev.critical,.sevcount.critical{background:var(--bad);color:var(--surf)}
+.sev.major,.sevcount.major{background:var(--warnbg);color:var(--warn)}
+.sev.minor,.sevcount.minor{background:var(--infobg);color:var(--info)}
+
 /* Keep the score badge visible while scrolling the review panel */
 #rv .badge{position:sticky;top:-16px;z-index:1}

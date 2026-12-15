@@ -50,3 +50,14 @@ test("a missing API key becomes a friendly message", () => {
   assert.equal(e.status, 401);
   assert.match(e.message, /\.env/);
 });
+
+test("normalizeProblems: invented facts are always critical, and critical comes first", async () => {
+  const { normalizeProblems } = await import("../src/workflow/tailorWorkflow.js");
+  const out = normalizeProblems([
+    { type: "clarity", severity: "minor", text: "wording" },
+    { type: "fabrication", severity: "minor", text: "fake employer" }, // Claude said minor: we override
+    { type: "match", severity: "weird", text: "unknown severity" },
+  ]);
+  assert.deepEqual(out.map((p) => p.severity), ["critical", "major", "minor"]);
+  assert.equal(out[0].text, "fake employer");
+});
