@@ -6,8 +6,9 @@
 import { callApi } from "./api.js";
 
 // ── State ──
-// For now history is kept in the browser (localStorage). Step 2 moves it to a file on disk.
-const KEY = "jobfit-v1";
+// Your CV and history are saved by the server in data/jobfit.json.
+// "jobfit-v1" is the OLD browser storage; it is moved to the file once, then cleared.
+const OLD_BROWSER_KEY = "jobfit-v1";
 const state = { cv: "", hist: [] };
 let cur = null; // the job you are working on right now
 let busy = false;
@@ -31,15 +32,31 @@ function lock(on) {
   busy = on;
   ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; });
 }
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
-    state.cv = saved.cv || "";
-    state.hist = saved.hist || [];
-  } catch { /* ignore broken data */ }
+// Load your CV and history from the server (data/jobfit.json).
+async function load() {
+  await moveOldBrowserData();
+  const d = await callApi("data");
+  state.cv = d.baseCv || "";
+  state.hist = d.history || [];
 }
-function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage full */ }
+
+// One time only: if this browser still has data from before step 2, send it to the file.
+async function moveOldBrowserData() {
+  let old = null;
+  try { old = JSON.parse(localStorage.getItem(OLD_BROWSER_KEY) || "null"); } catch { /* broken: ignore */ }
+  if (!old) return;
+  const r = await callApi("import-browser", { cv: old.cv || "", hist: old.hist || [] });
+  localStorage.removeItem(OLD_BROWSER_KEY); // only removed after the server saved it
+  if (r.imported) say(`Moved ${r.imported} saved CV version(s) from the browser into data/jobfit.json.`);
+}
+
+// Save helpers. A failed save shows the red message but never loses what is on screen.
+async function saveCv(cv) {
+  state.cv = cv;
+  try { await callApi("cv", { cv }, "PUT"); } catch (e) { showError("Could not save your CV: " + e.message); }
+}
+async function saveVersion(v) {
+  try { await callApi(`history/${v.id}`, v, "PUT"); } catch (e) { showError("Could not save this version: " + e.message); }
 }
 
 // Add the cost of one server answer to the current job's running total.
@@ -184,8 +201,7 @@ function renderReview() {
 function snapshot() {
   const i = state.hist.findIndex((h) => h.id === cur.id);
   if (i > -1) state.hist[i] = cur; else state.hist.unshift(cur);
-  state.hist = state.hist.slice(0, 50);
-  persist();
+  saveVersion(cur); // saved to data/jobfit.json
   renderHist();
 }
 
@@ -211,7 +227,8 @@ function renderHist() {
     x.onclick = () => {
       if (x.dataset.sure !== "1") { x.dataset.sure = "1"; x.textContent = "Remove it?"; return; }
       state.hist = state.hist.filter((z) => z.id !== it.id);
-      persist(); renderHist();
+      renderHist();
+      callApi(`history/${it.id}`, null, "DELETE").catch((e) => showError("Could not remove it: " + e.message));
     };
     line.append(b, x);
     h.append(line);
@@ -227,7 +244,8 @@ async function start() {
   if (cv.length < 100) { say("Paste your CV first. It looks too short."); $("cv").focus(); return; }
   if (jd.length < 100) { say("Paste the full job description first."); $("jd").focus(); return; }
 
-  state.cv = cv; persist();
+  // Remember this CV as your base CV (but never save the example CV over your real one)
+  if (!cv.startsWith("EXAMPLE CV (not real)")) saveCv(cv);
   cur = {
     id: String(Date.now()), date: new Date().toISOString().slice(0, 10),
     company: $("company").value.trim(), role: $("role").value.trim(),
@@ -304,11 +322,15 @@ $("copy").onclick = async () => {
 $("cvfile").onchange = function () {
   const f = this.files?.[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => { $("cv").value = String(r.result || ""); state.cv = $("cv").value; persist(); };
+  r.onload = () => { $("cv").value = String(r.result || ""); saveCv($("cv").value); };
   r.readAsText(f);
 };
 let typingTimer;
-$("cv").oninput = () => { clearTimeout(typingTimer); typingTimer = setTimeout(() => { state.cv = $("cv").value; persist(); }, 400); };
+// Save your CV a moment after you stop typing (not on every key)
+$("cv").oninput = () => {
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => { if (!$("cv").value.startsWith("EXAMPLE CV (not real)")) saveCv($("cv").value); }, 800);
+};
 $("go").onclick = start;
 $("ex").onclick = () => {
   $("cv").value = ["EXAMPLE CV (not real)", "Dana Levi", "Tel Aviv | dana.example@mail.com", "", "SUMMARY", "Junior web developer with two years of experience building websites for small businesses.", "", "EXPERIENCE", "Web Developer, Studio Pixel (2023-2025)", "- Built 12 responsive websites with HTML, CSS and JavaScript.", "- Moved a client shop from WordPress to a custom React front end.", "- Worked with designers in Figma and fixed accessibility issues.", "", "Customer Support, ShopNow (2021-2023)", "- Answered 40 customer chats per day and wrote the team help articles.", "", "EDUCATION", "B.Sc. Information Systems, 2021", "", "SKILLS", "HTML, CSS, JavaScript, React, Git, Figma, English, Hebrew"].join("\n");
@@ -319,9 +341,9 @@ $("ex").onclick = () => {
 };
 
 // ── Start up ──
-load();
-$("cv").value = state.cv;
-renderHist();
+load()
+  .then(() => { $("cv").value = state.cv; renderHist(); })
+  .catch((e) => { showError("Could not load your saved data: " + e.message); renderHist(); });
 callApi("status")
   .then((s) => {
     settings = s;

@@ -6,8 +6,59 @@
 import { Router } from "express";
 import { config } from "../config.js";
 import { startJob, fixJob, recheck } from "../workflow/tailorWorkflow.js";
+import { store } from "../storage/store.js";
+import { FriendlyError } from "../lib/claude.js";
 
 export const api = Router();
+
+// ── Saving (data/jobfit.json) ───────────────────────────────
+
+// Only these fields of a version are saved. Anything else the browser sends is ignored.
+const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "changes", "keywords", "review", "fixRound", "usage", "researchBrief"];
+
+function cleanVersion(body) {
+  const id = String(body?.id || "");
+  if (!/^[\w-]{1,64}$/.test(id)) throw new FriendlyError("This version has an invalid id.", 400);
+  const v = {};
+  for (const key of VERSION_FIELDS) if (body[key] !== undefined) v[key] = body[key];
+  v.id = id;
+  v.researchBrief ??= null; // filled in by the research step later
+  return v;
+}
+
+// GET /api/data → your base CV and all saved versions
+api.get("/data", async (req, res) => {
+  const d = await store.read();
+  res.json({ baseCv: d.baseCv, history: d.history });
+});
+
+// PUT /api/cv   body: { cv }
+api.put("/cv", async (req, res) => {
+  await store.saveBaseCv(String(req.body?.cv || ""));
+  res.json({ ok: true });
+});
+
+// PUT /api/history/:id   body: the version
+api.put("/history/:id", async (req, res) => {
+  const v = cleanVersion({ ...req.body, id: req.params.id });
+  await store.saveVersion(v);
+  res.json({ ok: true });
+});
+
+// DELETE /api/history/:id
+api.delete("/history/:id", async (req, res) => {
+  const removed = await store.deleteVersion(req.params.id);
+  res.json({ ok: true, removed });
+});
+
+// POST /api/import-browser   body: { cv, hist }  (one-time move from the old browser storage)
+api.post("/import-browser", async (req, res) => {
+  const hist = Array.isArray(req.body?.hist) ? req.body.hist.filter((h) => /^[\w-]{1,64}$/.test(String(h?.id))).map(cleanVersion) : [];
+  const imported = await store.importFromBrowser({ cv: String(req.body?.cv || ""), hist });
+  res.json({ ok: true, imported });
+});
+
+// ── Tailoring workflow ──────────────────────────────────────
 
 // GET /api/status → lets the app show a warning if the key is missing.
 api.get("/status", (req, res) => {
