@@ -3,12 +3,15 @@
 // The API key never comes to the browser: the server holds it.
 // ─────────────────────────────────────────────────────────────
 
-/** GET or POST to /api/..., returns the JSON answer or throws an Error with a friendly message. */
-export async function callApi(path, body) {
+/**
+ * Call /api/...  and return the JSON answer, or throw an Error with a friendly message.
+ * method: "GET" (default without body), "POST" (default with body), "PUT" or "DELETE".
+ */
+export async function callApi(path, body, method) {
   let res;
   try {
     res = await fetch(`/api/${path}`, {
-      method: body ? "POST" : "GET",
+      method: method || (body ? "POST" : "GET"),
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
