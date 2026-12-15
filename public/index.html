@@ -86,12 +86,36 @@
           <button class="btn ghost" id="ddoc" type="button">Word (text only)</button>
         </div>
         <!-- Folded by default to keep the page short. Click to open. -->
-        <details><summary>What changed <span class="count" id="chgCount"></span></summary><ul class="list" id="chg"></ul></details>
+        <details><summary>Claude's list of changes <span class="count" id="chgCount"></span></summary><ul class="list" id="chg"></ul></details>
         <details><summary>Job keywords now in your CV <span class="count" id="kwCount"></span></summary><div class="chips" id="kw"></div></details>
       </div>
       <!-- The review panel scrolls inside its own box -->
       <div class="card scroll" id="rv" aria-live="polite"></div>
     </div>
+
+    <!-- WHAT CHANGED: original next to tailored. You approve before copy/download. -->
+    <div class="card" id="diff" style="margin-top:16px">
+      <div class="research-head">
+        <div>
+          <h2>What changed: check it before you send</h2>
+          <p class="muted small" id="diffStats"></p>
+        </div>
+        <button class="btn ghost" id="diffNext" type="button">Next highlight ↓</button>
+      </div>
+      <div class="legend small">
+        <span><span class="lg same"></span>Same as your CV</span>
+        <span><span class="lg changed"></span>Reworded or moved</span>
+        <span><span class="lg new"></span>Word not in your CV</span>
+        <span><span class="lg number"></span>Number not in your CV</span>
+        <span><span class="lg removed"></span>Left out</span>
+      </div>
+      <div class="grid diffcols">
+        <div><h3>Your original CV</h3><div class="diffbox" id="diffLeft"></div></div>
+        <div><h3>Tailored CV</h3><div class="diffbox" id="diffRight"></div></div>
+      </div>
+      <div class="approve-bar" id="approveBar"></div>
+    </div>
+
     <p class="cost" id="cost" style="margin-top:14px"></p>
   </section>
 
