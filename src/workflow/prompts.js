@@ -34,8 +34,8 @@ export function tailorPrompt(job, reviewerProblems = []) {
   if (reviewerProblems.length) {
     parts.push(
       "",
-      "A reviewer found these problems in the previous tailored version. Fix all of them, still using only facts from the original CV:",
-      block("reviewer_problems", reviewerProblems.map((p) => `- ${p}`).join("\n")),
+      "A reviewer found these problems in the previous tailored version. Fix all of them, critical ones first, still using only facts from the original CV:",
+      block("reviewer_problems", reviewerProblems.map((p) => `- [${p.severity}] ${p.text}`).join("\n")),
     );
   }
   parts.push("", "Return the full tailored CV, a short list of the important changes, and the job keywords the CV now reflects.");
@@ -62,6 +62,11 @@ Check three things:
 1) fabrication: anything in the tailored CV that the original CV does not support (new employer, title, date, degree, tool, skill, number or claim). List each one as its own problem.
 2) match: how well the tailored CV shows the key requirements of the job.
 3) clarity: length, structure, and a plain format that applicant tracking systems can read.
+
+Give every problem a severity:
+- "critical": must be fixed before sending. Every fabrication is critical. Also: wrong or missing contact details, a misleading claim, or a format that breaks applicant tracking systems.
+- "major": clearly hurts the application, e.g. a key job requirement the CV does show but hides, or a weak or confusing summary.
+- "minor": polish only, e.g. wording, order, small length or style issues.
 
 Give a score from 0 to 100. Use verdict "approved" only if the score is ${approvalScore} or higher AND there is no fabrication.
 "gaps" are requirements the job asks for that the ORIGINAL CV does not show. They are honest gaps, not problems to hide.
@@ -91,9 +96,10 @@ export const REVIEW_SCHEMA = {
         type: "object",
         properties: {
           type: { type: "string", enum: ["fabrication", "match", "clarity"] },
+          severity: { type: "string", enum: ["critical", "major", "minor"] },
           text: { type: "string", description: "What is wrong and how to fix it" },
         },
-        required: ["type", "text"],
+        required: ["type", "severity", "text"],
         additionalProperties: false,
       },
     },

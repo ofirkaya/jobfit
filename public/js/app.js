@@ -103,6 +103,50 @@ function listBlock(box, title, items, make) {
   box.append(d);
 }
 
+// ── Problems, colored by severity ──
+// critical = red (must fix), major = orange (hurts the application), minor = blue (polish)
+const SEVERITIES = [
+  { key: "critical", label: "Critical" },
+  { key: "major", label: "Major" },
+  { key: "minor", label: "Minor" },
+];
+const TYPE_NAME = { fabrication: "Not in your CV", match: "Job match", clarity: "Clarity" };
+
+// Older saved versions have no severity: invented facts count as critical, the rest as major.
+function severityOf(p) {
+  if (p.type === "fabrication") return "critical";
+  return SEVERITIES.some((s) => s.key === p.severity) ? p.severity : "major";
+}
+
+function renderProblems(box, problems) {
+  if (!problems.length) return;
+  const d = el("div");
+  d.append(el("h3", null, "Problems to fix"));
+
+  // Summary line, e.g.  ● 2 critical  ● 1 major  ● 3 minor
+  const counts = el("div", "sevcounts");
+  SEVERITIES.forEach((s) => {
+    const n = problems.filter((p) => severityOf(p) === s.key).length;
+    if (n) counts.append(el("span", "sevcount " + s.key, `${n} ${s.label.toLowerCase()}`));
+  });
+  d.append(counts);
+
+  // One colored row per problem, most serious first
+  const ul = el("ul", "problems");
+  const rank = { critical: 0, major: 1, minor: 2 };
+  [...problems].sort((a, b) => rank[severityOf(a)] - rank[severityOf(b)]).forEach((p) => {
+    const sev = severityOf(p);
+    const li = el("li", "problem " + sev);
+    const tags = el("div", "ptags");
+    tags.append(el("span", "sev " + sev, SEVERITIES.find((s) => s.key === sev).label),
+      el("span", "ptype", TYPE_NAME[p.type] || p.type));
+    li.append(tags, el("span", null, p.text));
+    ul.append(li);
+  });
+  d.append(ul);
+  box.append(d);
+}
+
 function renderReview() {
   const r = cur.review;
   const box = $("rv");
@@ -114,12 +158,7 @@ function renderReview() {
   box.append(badge);
   if (r.summary) box.append(el("p", null, r.summary));
 
-  const tagName = { fabrication: "Not in your CV", match: "Match", clarity: "Clarity" };
-  listBlock(box, "Problems to fix", r.problems, (p) => {
-    const li = el("li");
-    li.append(el("span", "tag " + p.type, tagName[p.type] || p.type), document.createTextNode(p.text));
-    return li;
-  });
+  renderProblems(box, r.problems);
   listBlock(box, "Strengths", r.strengths, (s) => el("li", null, s));
   listBlock(box, "Honest gaps. Add these only if they are true.", r.gaps, (s) => el("li", null, s));
 

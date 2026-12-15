@@ -35,7 +35,17 @@ app.use((err, req, res, next) => {
 });
 
 // Listen only on this computer (127.0.0.1), not on your network.
-app.listen(config.port, "127.0.0.1", () => {
+// (Express 5 passes a start-up error, like "port already in use", to this callback.)
+app.listen(config.port, "127.0.0.1", (error) => {
+  if (error) {
+    if (error.code === "EADDRINUSE") {
+      console.error(`\n✖ Port ${config.port} is already in use. JobFit (or another app) is probably already running.`);
+      console.error("  Close the other terminal window running it, or set a different PORT in .env.\n");
+    } else {
+      console.error("\n✖ Could not start the server:", error.message, "\n");
+    }
+    process.exit(1);
+  }
   console.log(`\nJobFit is running → http://localhost:${config.port}`);
   console.log(`Model: ${config.model}`);
   if (!process.env.ANTHROPIC_API_KEY) {

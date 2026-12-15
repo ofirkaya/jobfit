@@ -51,6 +51,25 @@ async function tailor(job, reviewerProblems) {
   return { tailored: { cv, changes: data.changes || [], keywords: data.keywords || [] }, usage };
 }
 
+// Severity order: critical first, then major, then minor.
+const SEVERITY_RANK = { critical: 0, major: 1, minor: 2 };
+
+// Clean up the reviewer's problem list:
+// - every invented fact (fabrication) is ALWAYS critical, whatever Claude said
+// - unknown severities become "major"
+// - sorted so the most serious problems come first
+export function normalizeProblems(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((p) => p && p.text)
+    .map((p) => {
+      const type = ["fabrication", "match", "clarity"].includes(p.type) ? p.type : "clarity";
+      let severity = p.severity in SEVERITY_RANK ? p.severity : "major";
+      if (type === "fabrication") severity = "critical";
+      return { type, severity, text: String(p.text) };
+    })
+    .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+}
+
 // Step: review. The APPROVAL RULE is decided here in code, not by Claude alone.
 async function review(job, tailoredCv) {
   const { data, usage } = await askClaudeForJson({
@@ -60,7 +79,7 @@ async function review(job, tailoredCv) {
     schema: REVIEW_SCHEMA,
   });
   const score = Math.max(0, Math.min(100, Math.round(Number(data.score) || 0)));
-  const problems = (data.problems || []).filter((p) => p && p.text);
+  const problems = normalizeProblems(data.problems);
   const hasFabrication = problems.some((p) => p.type === "fabrication");
   const approved = data.verdict === "approved" && score >= config.approvalScore && !hasFabrication;
   return {
@@ -108,10 +127,10 @@ export async function fixJob(rawJob, { problems, fixRound }) {
       400,
     );
   }
-  const problemTexts = (problems || []).map((p) => String(p?.text || p)).filter(Boolean);
-  if (!problemTexts.length) throw new FriendlyError("There are no problems to fix.", 400);
+  const cleanProblems = normalizeProblems(problems);
+  if (!cleanProblems.length) throw new FriendlyError("There are no problems to fix.", 400);
 
-  const t = await tailor(job, problemTexts);
+  const t = await tailor(job, cleanProblems);
   const r = await review(job, t.tailored.cv);
   return { ...t.tailored, review: r.review, fixRound: round + 1, usage: addUsage(t.usage, r.usage) };
 }
