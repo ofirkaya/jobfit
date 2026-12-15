@@ -6,6 +6,7 @@
 import { callApi } from "./api.js";
 import { renderCvPage, renderPlainPage, setByPath, printCvAsPdf } from "./cvTemplate.js";
 import { cvDocToText } from "/shared/cvDocument.js";
+import { initResearch, getResearchForTailoring, setResearchLocked } from "./research.js";
 
 // ── State ──
 // Your CV and history are saved by the server in data/jobfit.json.
@@ -33,6 +34,7 @@ function showError(text) {
 function lock(on) {
   busy = on;
   ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; });
+  setResearchLocked(on); // no research while tailoring
 }
 // Load your CV and history from the server (data/jobfit.json).
 async function load() {
@@ -87,7 +89,7 @@ function renderCost() {
 
 // The job text sent to the server with every request.
 function jobPayload() {
-  return { cv: cur.orig, jd: cur.jd, company: cur.company, role: cur.role };
+  return { cv: cur.orig, jd: cur.jd, company: cur.company, role: cur.role, research: cur.researchBrief || "" };
 }
 
 // ── Render the result ──
@@ -284,9 +286,14 @@ async function start() {
   cur = {
     id: String(Date.now()), date: new Date().toISOString().slice(0, 10),
     company: $("company").value.trim(), role: $("role").value.trim(),
-    jd, orig: cv, cv: "", cvDoc: null, changes: [], keywords: [], review: null, fixRound: 0, usage: null, editedSinceReview: false,
+    jd, orig: cv, cv: "", cvDoc: null, researchBrief: null, changes: [], keywords: [], review: null, fixRound: 0, usage: null, editedSinceReview: false,
   };
-  lock(true); say("Tailoring and reviewing your CV… (about 30–60 seconds)");
+  // Research brief (only if "Use this research" is ticked). Its cost is added to this job once.
+  const research = getResearchForTailoring();
+  cur.researchBrief = research.text || null;
+  if (research.usage) addCost(research.usage);
+
+  lock(true); say(cur.researchBrief ? "Tailoring with your research brief, then reviewing… (about 30–60 seconds)" : "Tailoring and reviewing your CV… (about 30–60 seconds)");
   try {
     const r = await callApi("tailor", jobPayload());
     Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false });
@@ -386,6 +393,12 @@ $("ex").onclick = () => {
 };
 
 // ── Start up ──
+initResearch({
+  say,
+  showError,
+  // While the agent researches, block tailoring (and the other way round).
+  onBusy: (on) => { busy = on; ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; }); },
+});
 load()
   .then(() => { $("cv").value = state.cv; renderHist(); })
   .catch((e) => { showError("Could not load your saved data: " + e.message); renderHist(); });

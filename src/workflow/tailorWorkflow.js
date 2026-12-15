@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { config } from "../config.js";
-import { askClaudeForJson, FriendlyError } from "../lib/claude.js";
+import { askClaudeForJson, FriendlyError, addUsage } from "../lib/claude.js";
 import {
   TAILOR_SYSTEM,
   TAILOR_SCHEMA,
@@ -31,9 +31,15 @@ export function validateJob(job) {
   if (jd.length > config.maxJobChars) {
     throw new FriendlyError(`The job description is very long (${jd.length} characters). The limit is ${config.maxJobChars}. Please paste only the relevant part.`, 400);
   }
+  // Optional research brief (from the research agent, possibly edited by you).
+  const research = String(job.research || "").trim();
+  if (research.length > config.maxJobChars) {
+    throw new FriendlyError("The research brief is very long. Please shorten it before tailoring.", 400);
+  }
   return {
     cv,
     jd,
+    research,
     company: String(job.company || "").trim(),
     role: String(job.role || "").trim(),
   };
@@ -101,20 +107,6 @@ async function review(job, tailoredCv) {
     },
     usage,
   };
-}
-
-// Add up the usage of several calls.
-function addUsage(...list) {
-  return list.reduce(
-    (sum, u) => ({
-      inputTokens: sum.inputTokens + u.inputTokens,
-      outputTokens: sum.outputTokens + u.outputTokens,
-      webSearches: sum.webSearches + u.webSearches,
-      costUsd: Math.round((sum.costUsd + u.costUsd) * 10000) / 10000,
-      calls: sum.calls + 1,
-    }),
-    { inputTokens: 0, outputTokens: 0, webSearches: 0, costUsd: 0, calls: 0 },
-  );
 }
 
 // ── The three public actions ────────────────────────────────

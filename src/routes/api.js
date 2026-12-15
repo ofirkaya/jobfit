@@ -8,6 +8,7 @@ import { config } from "../config.js";
 import { startJob, fixJob, recheck } from "../workflow/tailorWorkflow.js";
 import { store } from "../storage/store.js";
 import { FriendlyError } from "../lib/claude.js";
+import { runResearch } from "../research/researchAgent.js";
 
 export const api = Router();
 
@@ -56,6 +57,35 @@ api.post("/import-browser", async (req, res) => {
   const hist = Array.isArray(req.body?.hist) ? req.body.hist.filter((h) => /^[\w-]{1,64}$/.test(String(h?.id))).map(cleanVersion) : [];
   const imported = await store.importFromBrowser({ cv: String(req.body?.cv || ""), hist });
   res.json({ ok: true, imported });
+});
+
+// ── Research agent ──────────────────────────────────────────
+
+// GET /api/research?company=Acme → the saved research for this company, or null
+api.get("/research", async (req, res) => {
+  res.json({ research: await store.getResearch(req.query.company) });
+});
+
+// POST /api/research   body: { company, role, jobUrl, website, jd }
+// Runs the agent (costs money: web searches), saves the result for this company.
+api.post("/research", async (req, res) => {
+  const b = req.body || {};
+  const research = await runResearch({
+    company: String(b.company || "").trim(),
+    role: String(b.role || "").trim(),
+    jobUrl: String(b.jobUrl || "").trim(),
+    website: String(b.website || "").trim(),
+    jd: String(b.jd || "").trim().slice(0, 20000),
+  });
+  await store.saveResearch(research);
+  res.json({ research });
+});
+
+// PUT /api/research   body: { company, briefText }  → save your edits to the brief
+api.put("/research", async (req, res) => {
+  const ok = await store.updateResearchText(String(req.body?.company || ""), String(req.body?.briefText || ""));
+  if (!ok) throw new FriendlyError("There is no saved research for this company yet.", 404);
+  res.json({ ok: true });
 });
 
 // ── Tailoring workflow ──────────────────────────────────────
