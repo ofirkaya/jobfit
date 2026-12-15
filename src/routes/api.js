@@ -15,7 +15,7 @@ export const api = Router();
 // ── Saving (data/jobfit.json) ───────────────────────────────
 
 // Only these fields of a version are saved. Anything else the browser sends is ignored.
-const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "cvDoc", "changes", "keywords", "review", "fixRound", "usage", "researchBrief"];
+const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "cvDoc", "changes", "keywords", "review", "fixRound", "usage", "researchBrief", "userApproved", "approvedAt", "editedSinceReview"];
 
 function cleanVersion(body) {
   const id = String(body?.id || "");

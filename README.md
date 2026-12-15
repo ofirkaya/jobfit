@@ -46,6 +46,15 @@ Tailored CVs are placed into a fixed design template (`public/css/cv-template.cs
 - **Download PDF** opens the print window: choose **Save as PDF**. The CV is fitted to one A4 page (shrunk up to 15% if it is slightly too long).
 - Copy, .txt and Word give the plain text only.
 
+## What changed (you approve last)
+
+After tailoring, the **What changed** panel shows your original CV next to the tailored one:
+
+- Lines that were reworded are marked. Words that are not in your original CV are highlighted, and **numbers** that are not in your CV get a stronger highlight, because an invented number is the most serious mistake.
+- **Next highlight** jumps to each highlighted word or number in turn.
+- Lines from your original CV that were left out are shown crossed out on the left.
+- The PDF, copy and download buttons stay locked until you click **I approve these changes**. Editing the CV afterwards removes your approval, so you approve the final text.
+
 ## Cost
 
 Using the API costs money. Each "Tailor my CV" makes 2 Claude calls (tailor + review), about 2–5 cents with the default model. **Research costs extra:** web search is $10 per 1,000 searches (1 cent each) plus the tokens for reading results, usually 10–30 cents per research. Reading a web page has no extra charge beyond tokens. The terminal logs every call's tokens and estimated cost, and the app shows a running total per job. Change the model and limits in `src/config.js`.

@@ -6,6 +6,7 @@
 import { callApi } from "./api.js";
 import { renderCvPage, renderPlainPage, setByPath, printCvAsPdf } from "./cvTemplate.js";
 import { cvDocToText } from "/shared/cvDocument.js";
+import { compareCv } from "/shared/compare.js";
 import { initResearch, getResearchForTailoring, setResearchLocked } from "./research.js";
 
 // ── State ──
@@ -111,6 +112,8 @@ function showResult() {
   $("chgCount").textContent = `(${cur.changes.length})`;
   $("kwCount").textContent = `(${cur.keywords.length})`;
   $("rv").scrollTop = 0; // start the review panel at the top
+  renderDiff();
+  renderApproval();
   renderCost();
 }
 
@@ -136,12 +139,102 @@ window.addEventListener("resize", fitPreview);
 
 // You edited a text in the preview: update the CV, mark the review as out of date, save.
 let editTimer;
+let diffTimer;
 function onCvEdit(path, text) {
   setByPath(cur.cvDoc, path, text);
   cur.cv = cvDocToText(cur.cvDoc);
+  // The text changed, so an earlier approval no longer counts.
+  if (cur.userApproved) { cur.userApproved = false; cur.approvedAt = null; renderApproval(); }
+  clearTimeout(diffTimer);
+  diffTimer = setTimeout(renderDiff, 500);
   if (!cur.editedSinceReview) { cur.editedSinceReview = true; renderReview(); }
   clearTimeout(editTimer);
   editTimer = setTimeout(() => saveVersion(cur), 800);
+}
+
+// ── "What changed": your original CV next to the tailored CV ──
+function renderDiff() {
+  if (!cur) return;
+  highlightIndex = -1;
+  const result = compareCv(cur.orig, cur.cv);
+  const { stats } = result;
+
+  const left = $("diffLeft");
+  left.replaceChildren(...result.left.map((l) => el("div", "dl " + (l.removed ? "removed" : "same"), l.text || " ")));
+
+  const right = $("diffRight");
+  right.replaceChildren(...result.right.map((line) => {
+    const row = el("div", "dl " + (line.status === "blank" ? "same" : line.status));
+    if (line.status === "blank") row.textContent = " ";
+    line.parts.forEach((p) => row.append(p.kind === "same" ? document.createTextNode(p.text) : el("span", "w-" + p.kind, p.text)));
+    return row;
+  }));
+
+  const box = $("diffStats");
+  box.replaceChildren(
+    `${stats.changedLines} lines reworded or moved · ${stats.newWords} words not in your CV · ` +
+      `${stats.newNumbers.length} numbers not in your CV · ${stats.removedLines} lines left out.`,
+  );
+  if (stats.newNumbers.length) {
+    box.append(" ", el("strong", "w-number", `Check these numbers: ${stats.newNumbers.join(", ")}`));
+  }
+}
+
+// "Next highlight": jump to each number or word that is not in your CV, one after another.
+// Numbers first, because an invented number is the most serious kind of change.
+let highlightIndex = -1;
+$("diffNext").onclick = () => {
+  const box = $("diffRight");
+  const marks = [...box.querySelectorAll(".w-number"), ...box.querySelectorAll(".w-new")];
+  if (!marks.length) { say("Nothing is highlighted: no new words or numbers."); return; }
+  highlightIndex = (highlightIndex + 1) % marks.length;
+  const mark = marks[highlightIndex];
+  box.scrollTop = mark.offsetTop - box.offsetTop - box.clientHeight / 3;
+  marks.forEach((m) => (m.style.outline = ""));
+  mark.style.outline = "2px solid var(--acc)";
+  say(`Highlight ${highlightIndex + 1} of ${marks.length}.`);
+};
+
+// ── Your approval. You are the final approver, not the reviewer. ──
+const EXPORT_BUTTONS = ["dpdf", "copy", "dtxt", "ddoc"];
+function renderApproval() {
+  const bar = $("approveBar");
+  bar.replaceChildren();
+  const ok = Boolean(cur?.userApproved);
+
+  EXPORT_BUTTONS.forEach((id) => {
+    $(id).disabled = !ok;
+    $(id).title = ok ? "" : "Approve the changes first (below the comparison)";
+  });
+
+  if (ok) {
+    const p = el("p");
+    p.append(el("span", "approved-mark", "✓ You approved these changes"), ` on ${new Date(cur.approvedAt).toLocaleString()}. Copy and download are unlocked.`);
+    const undo = el("button", "btn ghost", "Undo approval");
+    undo.type = "button";
+    undo.onclick = () => setApproved(false);
+    bar.append(p, undo);
+    return;
+  }
+
+  // Extra caution when the reviewer was not happy or your edits were not re-checked.
+  const warnings = [];
+  if (cur?.review && !cur.review.approved) warnings.push("the reviewer did not approve this version");
+  if (cur?.editedSinceReview) warnings.push("your latest edits were not re-checked");
+  const p = el("p", null, "Read both sides. When you are happy that every change is true and good, approve it. Copy and download unlock after you approve.");
+  if (warnings.length) p.append(" ", el("strong", null, `Note: ${warnings.join(" and ")}.`));
+  const btn = el("button", "btn", "I approve these changes");
+  btn.type = "button";
+  btn.onclick = () => setApproved(true);
+  bar.append(p, btn);
+}
+
+function setApproved(on) {
+  if (!cur) return;
+  cur.userApproved = on;
+  cur.approvedAt = on ? new Date().toISOString() : null;
+  renderApproval();
+  snapshot(); // saved with the version, and shown in the history list
 }
 
 function listBlock(box, title, items, make) {
@@ -252,8 +345,10 @@ function renderHist() {
     const t = el("span", "t");
     t.append(document.createTextNode(it.role || "Untitled role"), el("small", null, [it.company, it.date].filter(Boolean).join(" · ")));
     const ok = it.review?.approved;
-    b.append(t, el("span", "score", it.review ? `${it.review.score}/100` : "–"),
-      el("span", "pill " + (ok ? "ok" : "warn"), it.review ? (ok ? "Approved" : "Needs work") : "Not reviewed"));
+    const pill = it.userApproved
+      ? el("span", "pill you", "Approved by you")
+      : el("span", "pill " + (ok ? "ok" : "warn"), it.review ? (ok ? "Reviewer: OK" : "Needs work") : "Not reviewed");
+    b.append(t, el("span", "score", it.review ? `${it.review.score}/100` : "–"), pill);
     b.onclick = () => {
       cur = it;
       $("company").value = it.company || ""; $("role").value = it.role || ""; $("jd").value = it.jd || "";
@@ -296,7 +391,7 @@ async function start() {
   lock(true); say(cur.researchBrief ? "Tailoring with your research brief, then reviewing… (about 30–60 seconds)" : "Tailoring and reviewing your CV… (about 30–60 seconds)");
   try {
     const r = await callApi("tailor", jobPayload());
-    Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false });
+    Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false, userApproved: false, approvedAt: null });
     addCost(r.usage);
     showResult(); renderReview(); snapshot(); say("");
     $("result").scrollIntoView({ behavior: "smooth" });
@@ -310,7 +405,7 @@ async function fix() {
   lock(true); say("Fixing the problems and reviewing again…");
   try {
     const r = await callApi("fix", { ...jobPayload(), problems: cur.review.problems, fixRound: cur.fixRound || 0, cvDoc: cur.cvDoc, tailoredCv: cur.cv });
-    Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false });
+    Object.assign(cur, { cv: r.cv, cvDoc: r.cvDoc, changes: r.changes, keywords: r.keywords, review: r.review, fixRound: r.fixRound, editedSinceReview: false, userApproved: false, approvedAt: null });
     addCost(r.usage);
     showResult(); renderReview(); snapshot(); say("");
   } catch (e) { say(""); showError(e.message); }
@@ -349,8 +444,14 @@ function download(name, data, type) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 }
+function needsApproval() {
+  if (cur?.userApproved) return false;
+  say("Approve the changes first: see \"What changed\" below the review.");
+  $("diff").scrollIntoView({ behavior: "smooth" });
+  return true;
+}
 $("dpdf").onclick = () => {
-  if (!cur) return;
+  if (!cur || needsApproval()) return;
   if (!cur.cvDoc) { say("This older version has no design yet. Tailor it again to get the PDF."); return; }
   // Suggested file name, e.g. "Ofir-Kaya-CV-Northwind-Apps"
   const who = (cur.cvDoc.name || "").replace(/[^\p{L}\p{N}]+/gu, "-");
@@ -358,14 +459,16 @@ $("dpdf").onclick = () => {
   if (printCvAsPdf(cur.cvDoc, title)) say('In the print window, choose "Save as PDF" as the printer.');
   else showError("Your browser blocked the new tab. Allow pop-ups for localhost and try again.");
 };
-$("dtxt").onclick = () => download(fileName("txt"), cur?.cv || "", "text/plain;charset=utf-8");
+$("dtxt").onclick = () => needsApproval() || download(fileName("txt"), cur?.cv || "", "text/plain;charset=utf-8");
 $("ddoc").onclick = () => {
+  if (needsApproval()) return;
   // A simple HTML file that Word opens as a document.
   const html = '<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'
     + escapeHtml(cur?.cv || "").replace(/\n/g, "<br>") + "</body></html>";
   download(fileName("doc"), html, "application/msword");
 };
 $("copy").onclick = async () => {
+  if (needsApproval()) return;
   try { await navigator.clipboard.writeText(cur?.cv || ""); say("Copied the CV text."); }
   catch { say("Copying is blocked in this browser. Use Download .txt instead."); }
 };
