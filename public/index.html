@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JobFit</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Montserrat:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/cv-template.css">
 </head>
 <body>
 <main class="wrap">
@@ -46,11 +47,17 @@
     </div>
     <div class="grid">
       <div class="card">
-        <label for="out">Tailored CV (you can edit it)<textarea id="out"></textarea></label>
+        <div class="preview-head">
+          <h3>Your CV in your design</h3>
+          <span class="muted small">Click any text to edit it</span>
+        </div>
+        <!-- The designed CV page appears here (scaled to fit). -->
+        <div class="cv-preview" id="preview" aria-label="Tailored CV preview"></div>
         <div class="bar">
-          <button class="btn ghost" id="copy" type="button">Copy</button>
-          <button class="btn ghost" id="dtxt" type="button">Download .txt</button>
-          <button class="btn ghost" id="ddoc" type="button">Download Word</button>
+          <button class="btn" id="dpdf" type="button">Download PDF</button>
+          <button class="btn ghost" id="copy" type="button">Copy text</button>
+          <button class="btn ghost" id="dtxt" type="button">.txt</button>
+          <button class="btn ghost" id="ddoc" type="button">Word (text only)</button>
         </div>
         <!-- Folded by default to keep the page short. Click to open. -->
         <details><summary>What changed <span class="count" id="chgCount"></span></summary><ul class="list" id="chg"></ul></details>

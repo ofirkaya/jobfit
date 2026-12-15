@@ -26,6 +26,14 @@ You need **Node.js 22.9 or newer** (`node --version`).
 
 Your base CV and every tailored version (company, role, date, tailored CV, review score, approved or not) are saved in `data/jobfit.json` on your computer. Nothing is lost when you close the browser. The `data/` folder is never uploaded to GitHub. To back up your history, copy that file.
 
+## Your CV design and PDF
+
+Tailored CVs are placed into a fixed design template (`public/css/cv-template.css`), copied from the owner's own CV: grey header, two columns, Montserrat font. Only the words change, never the design.
+
+- The preview in the app shows the CV in that design. Click any text to edit it.
+- **Download PDF** opens the print window: choose **Save as PDF**. The CV is fitted to one A4 page (shrunk up to 15% if it is slightly too long).
+- Copy, .txt and Word give the plain text only.
+
 ## Cost
 
 Using the API costs money. Each "Tailor my CV" makes 2 Claude calls (tailor + review), roughly a few cents with the default model. **Web searches (research agent) cost extra**, on top of tokens. The terminal logs every call's tokens and estimated cost, and the app shows a running total per job. Change the model and limits in `src/config.js`.
@@ -40,7 +48,8 @@ src/
   lib/claude.js        the only file that talks to Claude (logging, friendly errors)
   workflow/            FIXED WORKFLOW: tailor → review → fix (not an agent)
   storage/store.js     saves your CV and history to data/jobfit.json
-public/                the web page (HTML, CSS, JS)
+  shared/cvDocument.js the CV split into parts; used by both server and page
+public/                the web page (HTML, CSS, JS) and the CV design template
 tests/                 free automated tests
 data/                  your personal data (never committed)
 docs/prototype/        the original single-page prototype

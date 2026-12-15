@@ -14,7 +14,7 @@ export const api = Router();
 // ── Saving (data/jobfit.json) ───────────────────────────────
 
 // Only these fields of a version are saved. Anything else the browser sends is ignored.
-const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "changes", "keywords", "review", "fixRound", "usage", "researchBrief"];
+const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "cvDoc", "changes", "keywords", "review", "fixRound", "usage", "researchBrief"];
 
 function cleanVersion(body) {
   const id = String(body?.id || "");
@@ -75,12 +75,13 @@ api.post("/tailor", async (req, res) => {
   res.json(await startJob(req.body));
 });
 
-// POST /api/fix   body: { cv, company, role, jd, problems, fixRound }
+// POST /api/fix   body: { cv, company, role, jd, problems, fixRound, cvDoc }
 api.post("/fix", async (req, res) => {
-  res.json(await fixJob(req.body, { problems: req.body.problems, fixRound: req.body.fixRound }));
+  const { problems, fixRound, cvDoc, tailoredCv } = req.body;
+  res.json(await fixJob(req.body, { problems, fixRound, cvDoc, tailoredCv }));
 });
 
-// POST /api/review   body: { cv, company, role, jd, tailoredCv }
+// POST /api/review   body: { cv, company, role, jd, cvDoc }  (or tailoredCv text for old versions)
 api.post("/review", async (req, res) => {
-  res.json(await recheck(req.body, req.body.tailoredCv));
+  res.json(await recheck(req.body, { cvDoc: req.body.cvDoc, tailoredCv: req.body.tailoredCv }));
 });
