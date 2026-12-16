@@ -22,6 +22,17 @@ You need **Node.js 22.9 or newer** (`node --version`).
 
 `npm test` runs free tests (no API calls).
 
+## Uploading your CV
+
+You can paste your CV as text or upload a file:
+
+- **Word (.docx):** read on your computer. Free.
+- **PDF:** sent to Claude, which copies the text out in the right reading order, even for two-column designs and scanned PDFs. About 1 cent, once per upload.
+- **Old Word (.doc):** not supported. Open it in Word and save it as .docx or PDF.
+- Maximum file size: 5 MB (`maxUploadBytes` in `src/config.js`).
+
+After uploading, check the text in the box. It becomes your saved base CV.
+
 ## Your data
 
 Your base CV and every tailored version (company, role, date, tailored CV, review score, approved or not) are saved in `data/jobfit.json` on your computer. Nothing is lost when you close the browser. The `data/` folder is never uploaded to GitHub. To back up your history, copy that file.
@@ -68,6 +79,7 @@ src/
   routes/api.js        URLs the browser calls
   lib/claude.js        the only file that talks to Claude (logging, friendly errors)
   workflow/            FIXED WORKFLOW: tailor → review → fix (not an agent)
+  import/              reads uploaded CV files (Word on this computer, PDF via Claude)
   research/            RESEARCH AGENT: searches the web by itself, within hard limits
   storage/store.js     saves your CV and history to data/jobfit.json
   shared/cvDocument.js the CV split into parts; used by both server and page

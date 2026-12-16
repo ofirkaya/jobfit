@@ -29,6 +29,7 @@ export const config = {
   // ── Input size limits (characters). We refuse instead of silently cutting text. ──
   maxCvChars: 25000,
   maxJobChars: 20000,
+  maxUploadBytes: 5 * 1024 * 1024, // largest CV file you can upload (PDF or Word): 5 MB
 
   // ── Research agent ──
   // The agent decides by itself what to search, but ALWAYS inside these limits.

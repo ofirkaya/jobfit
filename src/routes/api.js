@@ -9,6 +9,7 @@ import { startJob, fixJob, recheck } from "../workflow/tailorWorkflow.js";
 import { store } from "../storage/store.js";
 import { FriendlyError } from "../lib/claude.js";
 import { runResearch } from "../research/researchAgent.js";
+import { importCvFile } from "../import/cvImport.js";
 
 export const api = Router();
 
@@ -26,6 +27,12 @@ function cleanVersion(body) {
   v.researchBrief ??= null; // filled in by the research step later
   return v;
 }
+
+// POST /api/cv/import { fileName, data(base64) } → { text, kind, usage }
+// Reads a PDF or Word CV and returns its text. The page then shows it so you can check it.
+api.post("/cv/import", async (req, res) => {
+  res.json(await importCvFile(req.body));
+});
 
 // GET /api/data → your base CV and all saved versions
 api.get("/data", async (req, res) => {
