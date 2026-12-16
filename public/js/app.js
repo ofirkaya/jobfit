@@ -474,11 +474,39 @@ $("copy").onclick = async () => {
 };
 
 // ── Inputs ──
+// Upload a CV file. Text files are read here in the page.
+// PDF and Word files go to our server, which sends back the text.
+const MAX_UPLOAD_MB = 5;
 $("cvfile").onchange = function () {
   const f = this.files?.[0]; if (!f) return;
+  this.value = ""; // so choosing the same file again still works
+  if (f.size > MAX_UPLOAD_MB * 1024 * 1024) { showError(`This file is too big (max ${MAX_UPLOAD_MB} MB).`); return; }
+
   const r = new FileReader();
-  r.onload = () => { $("cv").value = String(r.result || ""); saveCv($("cv").value); };
-  r.readAsText(f);
+  if (/\.(txt|md)$/i.test(f.name) || f.type === "text/plain") {
+    r.onload = () => { $("cv").value = String(r.result || ""); saveCv($("cv").value); say("Your CV was loaded."); };
+    r.readAsText(f);
+    return;
+  }
+
+  const isPdf = /\.pdf$/i.test(f.name);
+  say(isPdf ? "Reading your PDF with Claude (about 1–2 cents)…" : "Reading your Word file…");
+  $("cvfile").disabled = true;
+  r.onload = async () => {
+    try {
+      const data = String(r.result).split(",")[1] || ""; // "data:...;base64,XXXX" → "XXXX"
+      const out = await callApi("cv/import", { fileName: f.name, data });
+      $("cv").value = out.text;
+      await saveCv(out.text);
+      const cost = out.usage ? ` Cost: ~${out.usage.costUsd.toFixed(3)}.` : "";
+      say(`Your CV was read from ${f.name}. Please check the text below is complete and correct.${cost}`);
+    } catch (e) {
+      say(""); showError(e.message);
+    } finally {
+      $("cvfile").disabled = false;
+    }
+  };
+  r.readAsDataURL(f);
 };
 let typingTimer;
 // Save your CV a moment after you stop typing (not on every key)
