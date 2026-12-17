@@ -1,0 +1,144 @@
+/* JobFit styles. Design kept from the prototype (docs/prototype/cv-tailor.html). */
+
+:root{--bg:#f2f5f6;--surf:#fff;--ink:#14232b;--mute:#566b75;--line:#d3dde1;--acc:#0a6c84;--acc-ink:#fff;
+--ok:#137a4e;--warn:#a35f00;--bad:#b3303f;--okbg:#e3f4ec;--warnbg:#fbefd9;--badbg:#fbe6e9;
+--head:"Space Grotesk","Inter",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a1f;--surf:#172429;--ink:#e6eef1;--mute:#98adb6;--line:#2a3b42;--acc:#5cc3dc;--acc-ink:#08181d;--ok:#5fd3a0;--warn:#f2b658;--bad:#ff8f9c;--okbg:#12332a;--warnbg:#36290f;--badbg:#3a1a20;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body)}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 72px;display:grid;gap:28px}
+h1{font:700 clamp(30px,6vw,46px)/1.05 var(--head);letter-spacing:-.02em;margin:0}
+h2{font:700 20px/1.2 var(--head);margin:0}
+h3{font:600 15px/1.3 var(--body);margin:0 0 6px}
+.sub{color:var(--mute);margin:8px 0 0;max-width:60ch}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid>*{min-width:0}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:12px;align-content:start}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+input,textarea,button{font:inherit;color:inherit}
+input[type=text],input[type=url],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+/* Compact: text boxes have a fixed height and scroll inside. Drag the corner to make one bigger. */
+textarea{height:180px;resize:vertical;line-height:1.5}
+#out{height:340px;white-space:pre-wrap}
+input[type=file]{font-size:13px;color:var(--mute);max-width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+.btn{background:var(--acc);color:var(--acc-ink);border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn[disabled]{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.msg{color:var(--mute);font-size:14px;flex:1;min-width:200px}
+.muted{color:var(--mute);margin:0}
+.badge{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;font-family:var(--head);font-size:18px}
+.badge.ok{background:var(--okbg);color:var(--ok)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}
+.score{font-variant-numeric:tabular-nums;font-weight:700}
+ul.list{margin:0;padding-left:18px;display:grid;gap:6px}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:1px 7px;margin-right:6px;background:var(--warnbg);color:var(--warn)}
+.tag.fabrication{background:var(--badbg);color:var(--bad)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px;margin:0}
+.hrow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surf);text-align:left;width:100%;cursor:pointer}
+.hrow:hover{border-color:var(--acc)}
+.hrow .t{min-width:0;overflow-wrap:anywhere}
+.hrow small{display:block;color:var(--mute)}
+.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}
+.hwrap{display:grid;gap:8px}
+.hline{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.x{background:transparent;border:1px solid var(--line);border-radius:8px;padding:0 12px;cursor:pointer;color:var(--mute)}
+
+/* New in JobFit */
+.alert{padding:12px 14px;border-radius:8px;background:var(--badbg);color:var(--bad);font-weight:500}
+.alert[hidden]{display:none}
+.cost{font-size:13px;color:var(--mute);border:1px dashed var(--line);border-radius:8px;padding:8px 12px}
+.cost strong{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* Compact layout: long panels scroll inside their own box instead of making the page long. */
+.scroll{max-height:545px;overflow-y:auto}
+#hist{max-height:280px;overflow-y:auto;padding-right:4px}
+details{border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600}
+summary .count{color:var(--mute);font-weight:400}
+details>ul,details>.chips{margin-top:8px}
+/* Problem severity colors: red = critical, orange = major, blue = minor */
+:root{--info:#1f5fa8;--infobg:#e4eefa}
+@media (prefers-color-scheme:dark){:root{--info:#8bb8f0;--infobg:#17283d}}
+.sevcounts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sevcount{font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px}
+ul.problems{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.problem{display:grid;gap:4px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);border-left-width:5px}
+.ptags{display:flex;gap:6px;flex-wrap:wrap}
+.sev{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:5px;padding:1px 7px}
+.ptype{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 7px}
+.critical.problem{border-left-color:var(--bad);background:var(--badbg)}
+.major.problem{border-left-color:var(--warn)}
+.minor.problem{border-left-color:var(--info)}
+.sev.critical,.sevcount.critical{background:var(--bad);color:var(--surf)}
+.sev.major,.sevcount.major{background:var(--warnbg);color:var(--warn)}
+.sev.minor,.sevcount.minor{background:var(--infobg);color:var(--info)}
+
+/* Keep the score badge visible while scrolling the review panel */
+#rv .badge{position:sticky;top:-16px;z-index:1}
+
+/* CV preview: the A4 page is scaled down to fit the card and scrolls inside */
+.preview-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.preview-head h3{margin:0}
+.small{font-size:12px}
+.cv-preview{height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#e9edef;padding:10px}
+.cv-preview .cv-page{box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.edited-note{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn)}
+
+/* Research panel */
+.research-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.research-head p{margin:4px 0 0}
+#brief{height:240px;font-size:13px}
+#rBody{display:grid;gap:10px}
+#rBody[hidden]{display:none}
+label.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);font-weight:500}
+.notice{padding:10px 12px;border-radius:8px;font-size:14px;display:grid;gap:6px}
+.notice.warn{background:var(--warnbg);color:var(--warn)}
+.notice.ok{background:var(--okbg);color:var(--ok)}
+.notice ul{margin:0;padding-left:18px}
+.notice a{color:inherit}
+
+/* What changed: original vs tailored */
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute)}
+.legend>span{display:inline-flex;align-items:center;gap:6px}
+.lg{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
+.lg.same{background:transparent}.lg.changed{background:var(--warnbg)}
+.lg.new{background:#c9ecd9}.lg.number{background:var(--bad)}.lg.removed{background:var(--badbg)}
+.diffbox{height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);
+  padding:10px 12px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.dl{min-height:1.5em;padding:0 4px;border-radius:3px}
+.dl.same{color:var(--mute)}
+.dl.changed{background:var(--warnbg);color:var(--ink)}
+.dl.removed{background:var(--badbg);color:var(--bad);text-decoration:line-through;text-decoration-color:rgba(179,48,63,.5)}
+.w-new{background:#c9ecd9;color:#0b4f31;border-radius:3px;padding:0 2px;font-weight:600}
+.w-number{background:var(--bad);color:#fff;border-radius:3px;padding:0 3px;font-weight:700}
+@media (prefers-color-scheme:dark){.w-new{background:#1f5a40;color:#d6ffe9}.lg.new{background:#1f5a40}}
+.approve-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.approve-bar p{margin:0;flex:1;min-width:220px;font-size:14px}
+.approved-mark{font-weight:700;color:var(--ok)}
+.pill.you{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}
+.diffbox{position:relative}
+/* Upload button with the chosen file's name next to it */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+.filepick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.filepick label.btn{display:inline-block;cursor:pointer;margin:0;font-size:14px;color:var(--ink)}
+.filepick input:focus-visible + label{outline:2px solid var(--acc);outline-offset:2px}
+.filepick .file-ok{color:var(--ok);font-weight:600}
+/* Job link + its button on one line */
+.urlrow{display:flex;gap:8px;align-items:center;margin:4px 0 10px}
+.urlrow input{flex:1;min-width:0}
+.urlrow .btn{white-space:nowrap}
+/* The CV box grows to fill its card, so it is as tall as the job card next to it (no empty space) */
+.cv-card{display:flex;flex-direction:column}
+.cv-card .cv-fill{flex:1;display:flex;flex-direction:column}
+.cv-card .cv-fill textarea{flex:1;height:auto;min-height:180px}
+/* Cover letter */
+#letter textarea.cl-edit{height:360px}
+#clAlerts:empty{display:none}

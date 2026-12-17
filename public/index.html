@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JobFit</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Montserrat:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/cv-template.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>JobFit</h1>
+    <p class="sub">Paste your CV and a job description. Claude rewrites your CV for that job using only what is true, then a second review checks it before you send.</p>
+  </header>
+
+  <!-- Big red message for errors (missing key, network, API problems) -->
+  <div class="alert" id="alert" role="alert" hidden></div>
+
+  <section aria-label="Your CV and the job" class="grid">
+    <div class="card cv-card">
+      <h2>Your CV</h2>
+      <div class="filepick">
+        <input id="cvfile" class="sr-only" type="file" accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+        <label class="btn ghost" for="cvfile">Upload CV file</label>
+        <span id="cvFileName" class="muted small">PDF, Word (.docx) or .txt, or paste below</span>
+      </div>
+      <label for="cv" class="cv-fill">CV text<textarea id="cv" placeholder="Paste your full CV as text, or upload the PDF / Word file above."></textarea></label>
+    </div>
+    <div class="card">
+      <h2>The job</h2>
+      <label for="jobUrl">Job link (LinkedIn or any job site)</label>
+      <div class="urlrow">
+        <input id="jobUrl" type="url" placeholder="https://… paste the link to the job post">
+        <button class="btn ghost" id="jobGet" type="button">Get job details</button>
+      </div>
+      <div class="row">
+        <label for="company">Company<input id="company" type="text" placeholder="Company name"></label>
+        <label for="role">Job title<input id="role" type="text" placeholder="Job title"></label>
+      </div>
+      <label for="website">Company website (optional)<input id="website" type="url" placeholder="Helps the research find the right company"></label>
+      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements. Or paste the job link above and select Get job details."></textarea></label>
+    </div>
+  </section>
+
+  <!-- RESEARCH AGENT (optional). Logic in js/research.js -->
+  <section class="card" id="research" aria-label="Company research">
+    <div class="research-head">
+      <div>
+        <h2>Company research <span class="muted small">(optional)</span></h2>
+        <p class="muted small" id="rStatus">Enter the company name, then research it, or skip this and tailor straight away.</p>
+      </div>
+      <div class="bar">
+        <button class="btn ghost" id="rGo" type="button">Research the company</button>
+      </div>
+    </div>
+    <p class="muted small" id="rCostNote">Uses up to 10 web searches. Usually 10–30 cents and up to 3 minutes.</p>
+    <div id="rAlerts"></div>
+    <div id="rBody" hidden>
+      <label for="brief">Research brief. You can correct it before it is used. It only guides what to emphasize; it never adds anything to your CV.
+        <textarea id="brief" spellcheck="true"></textarea>
+      </label>
+      <label class="check"><input type="checkbox" id="rUse"> Use this research when tailoring</label>
+      <details><summary>Searches the agent made <span class="count" id="rQCount"></span></summary><ul class="list" id="rQueries"></ul></details>
+    </div>
+  </section>
+
+  <div class="bar">
+    <button class="btn" id="go" type="button">Tailor my CV</button>
+    <button class="btn ghost" id="ex" type="button">Fill with an example</button>
+    <span class="msg" id="msg" role="status"></span>
+  </div>
+
+  <section id="result" hidden aria-label="Result">
+    <div style="margin-bottom:14px">
+      <h2>Tailored CV</h2>
+      <p class="muted" id="rsub"></p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="preview-head">
+          <h3>Your CV in your design</h3>
+          <span class="muted small">Click any text to edit it</span>
+        </div>
+        <!-- The designed CV page appears here (scaled to fit). -->
+        <div class="cv-preview" id="preview" aria-label="Tailored CV preview"></div>
+        <div class="bar">
+          <button class="btn" id="dpdf" type="button">Download PDF</button>
+          <button class="btn ghost" id="copy" type="button">Copy text</button>
+          <button class="btn ghost" id="dtxt" type="button">.txt</button>
+          <button class="btn ghost" id="ddoc" type="button">Word (text only)</button>
+        </div>
+        <!-- Folded by default to keep the page short. Click to open. -->
+        <details><summary>Claude's list of changes <span class="count" id="chgCount"></span></summary><ul class="list" id="chg"></ul></details>
+        <details><summary>Job keywords now in your CV <span class="count" id="kwCount"></span></summary><div class="chips" id="kw"></div></details>
+      </div>
+      <!-- The review panel scrolls inside its own box -->
+      <div class="card scroll" id="rv" aria-live="polite"></div>
+    </div>
+
+    <!-- WHAT CHANGED: original next to tailored. You approve before copy/download. -->
+    <div class="card" id="diff" style="margin-top:16px">
+      <div class="research-head">
+        <div>
+          <h2>What changed: check it before you send</h2>
+          <p class="muted small" id="diffStats"></p>
+        </div>
+        <button class="btn ghost" id="diffNext" type="button">Next highlight ↓</button>
+      </div>
+      <div class="legend small">
+        <span><span class="lg same"></span>Same as your CV</span>
+        <span><span class="lg changed"></span>Reworded or moved</span>
+        <span><span class="lg new"></span>Word not in your CV</span>
+        <span><span class="lg number"></span>Number not in your CV</span>
+        <span><span class="lg removed"></span>Left out</span>
+      </div>
+      <div class="grid diffcols">
+        <div><h3>Your original CV</h3><div class="diffbox" id="diffLeft"></div></div>
+        <div><h3>Tailored CV</h3><div class="diffbox" id="diffRight"></div></div>
+      </div>
+      <div class="approve-bar" id="approveBar"></div>
+    </div>
+
+    <!-- COVER LETTER (optional). Real facts from your CV only. -->
+    <div class="card" id="letter" style="margin-top:16px">
+      <div class="research-head">
+        <div>
+          <h2>Cover letter <span class="muted small">(optional)</span></h2>
+          <p class="muted small" id="clStatus">A short letter for this job that uses only facts from your CV. About 2–3 cents.</p>
+        </div>
+        <button class="btn ghost" id="clGo" type="button">Write cover letter</button>
+      </div>
+      <div id="clAlerts"></div>
+      <div id="clBody" hidden>
+        <label for="clText">Your letter. Read it and edit anything you like.<textarea id="clText" class="cl-edit"></textarea></label>
+        <div class="bar">
+          <button class="btn" id="clPdf" type="button">Download PDF</button>
+          <button class="btn ghost" id="clCopy" type="button">Copy text</button>
+          <button class="btn ghost" id="clDoc" type="button">Word</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="cost" id="cost" style="margin-top:14px"></p>
+  </section>
+
+  <section aria-label="Saved versions">
+    <h2 style="margin-bottom:12px">Your tailored CVs</h2>
+    <div class="hwrap" id="hist"></div>
+  </section>
+</main>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

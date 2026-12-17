@@ -1,0 +1,20 @@
+{
+  "name": "jobfit",
+  "version": "0.1.0",
+  "description": "Tailor your CV to each job using only facts from your real CV, with an AI reviewer and an optional company research agent.",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test \"tests/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22.9"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "express": "^5.3.0"
+  }
+}
