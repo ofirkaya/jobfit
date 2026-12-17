@@ -76,3 +76,8 @@
   .cv-page{margin:0;min-height:auto}
   .cv-job,.cv-edu,.cv-skill{break-inside:avoid}
 }
+
+/* ── Cover letter page: same header as the CV, then the letter ── */
+.cl-body{padding:46px 64px 40px}
+.cl-date{margin:0 0 26px;font-size:13.5px;color:var(--cv-ink)}
+.cl-text{white-space:pre-wrap;font-size:14px;line-height:1.65;color:var(--cv-dark)}

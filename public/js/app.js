@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { callApi } from "./api.js";
-import { renderCvPage, renderPlainPage, setByPath, printCvAsPdf } from "./cvTemplate.js";
+import { renderCvPage, renderPlainPage, setByPath, printCvAsPdf, printLetterAsPdf } from "./cvTemplate.js";
 import { cvDocToText } from "/shared/cvDocument.js";
 import { compareCv } from "/shared/compare.js";
 import { initResearch, getResearchForTailoring, setResearchLocked } from "./research.js";
@@ -34,7 +34,7 @@ function showError(text) {
 }
 function lock(on) {
   busy = on;
-  ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; });
+  ["go", "ex", "fix", "recheck", "clGo"].forEach((id) => { if ($(id)) $(id).disabled = on; });
   setResearchLocked(on); // no research while tailoring
 }
 // Load your CV and history from the server (data/jobfit.json).
@@ -99,6 +99,7 @@ function showResult() {
   $("result").hidden = false;
   $("rsub").textContent = [cur.role, cur.company].filter(Boolean).join(" at ");
   renderPreview();
+  renderLetter();
 
   const changes = $("chg");
   changes.replaceChildren();
@@ -474,6 +475,86 @@ $("copy").onclick = async () => {
   catch { say("Copying is blocked in this browser. Use Download .txt instead."); }
 };
 
+// ── Cover letter ──
+// Written from your ORIGINAL CV (never from the research). The server checks
+// every statement about you against your CV and flags anything it can't find.
+function renderLetter() {
+  const cl = cur?.coverLetter;
+  $("clGo").textContent = cl ? "Write it again" : "Write cover letter";
+  $("clBody").hidden = !cl;
+  const alerts = $("clAlerts");
+  alerts.replaceChildren();
+  if (!cl) return;
+  if ($("clText").value !== cl.text) $("clText").value = cl.text;
+
+  if (cl.flags?.length) {
+    const box = el("div", "notice warn");
+    box.append(el("strong", null, `Check ${cl.flags.length === 1 ? "this" : "these"} before you send:`));
+    const ul = el("ul");
+    cl.flags.forEach((f) => {
+      const li = el("li");
+      li.append(el("strong", null, f.kind === "number" ? `Number "${f.text}"` : `"${f.text}"`), " " + f.note);
+      ul.append(li);
+    });
+    box.append(ul);
+    alerts.append(box);
+  } else {
+    const box = el("div", "notice ok");
+    box.append(el("strong", null, `All ${cl.claims || ""} statements about you were found in your CV.`.replace("All  ", "All ")));
+    alerts.append(box);
+  }
+  if (cl.edited) alerts.append(el("p", "muted small", "You edited this letter. The checks above are for the version Claude wrote."));
+}
+
+$("clGo").onclick = async () => {
+  if (!cur || busy) return;
+  if (cur.coverLetter?.edited && !confirm("Write a new letter? Your edits to the current letter will be replaced.")) return;
+  lock(true);
+  $("clStatus").textContent = "Writing your cover letter… (about 15–30 seconds)";
+  try {
+    const r = await callApi("cover-letter", jobPayload());
+    cur.coverLetter = { text: r.text, flags: r.flags, claims: r.claims, createdAt: new Date().toISOString(), edited: false };
+    addCost(r.usage); renderCost();
+    snapshot();
+    renderLetter();
+    $("clStatus").textContent = `Letter written (~${r.usage.costUsd.toFixed(3)}). Read it before you send it.`;
+  } catch (e) {
+    $("clStatus").textContent = "A short letter for this job that uses only facts from your CV. About 2–3 cents.";
+    showError(e.message);
+  } finally {
+    lock(false);
+  }
+};
+
+let letterTimer;
+$("clText").oninput = () => {
+  if (!cur?.coverLetter) return;
+  cur.coverLetter.text = $("clText").value;
+  if (!cur.coverLetter.edited) { cur.coverLetter.edited = true; renderLetter(); }
+  clearTimeout(letterTimer);
+  letterTimer = setTimeout(snapshot, 800); // save a moment after you stop typing
+};
+
+const letterFile = (ext) => fileName(ext).replace(/^CV-/, "Cover-Letter-");
+$("clPdf").onclick = () => {
+  const cl = cur?.coverLetter; if (!cl) return;
+  const doc = cur.cvDoc || { name: "" };
+  const who = (doc.name || "").replace(/[^\p{L}\p{N}]+/gu, "-");
+  const title = (who ? who + "-" : "") + letterFile("pdf").replace(/\.pdf$/, "");
+  if (printLetterAsPdf(doc, cl.text, title)) say('In the print window, choose "Save as PDF" as the printer.');
+  else showError("Your browser blocked the new tab. Allow pop-ups for localhost and try again.");
+};
+$("clCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(cur?.coverLetter?.text || ""); say("Copied the cover letter."); }
+  catch { say("Copying is blocked in this browser. Use Word instead."); }
+};
+$("clDoc").onclick = () => {
+  const text = cur?.coverLetter?.text; if (!text) return;
+  const html = '<html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5">'
+    + escapeHtml(text).split(/\n{2,}/).map((p) => "<p>" + p.replace(/\n/g, "<br>") + "</p>").join("") + "</body></html>";
+  download(letterFile("doc"), html, "application/msword");
+};
+
 // ── Inputs ──
 // Upload a CV file. Text files are read here in the page.
 // PDF and Word files go to our server, which sends back the text.
@@ -574,7 +655,7 @@ initResearch({
   say,
   showError,
   // While the agent researches, block tailoring (and the other way round).
-  onBusy: (on) => { busy = on; ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; }); },
+  onBusy: (on) => { busy = on; ["go", "ex", "fix", "recheck", "clGo"].forEach((id) => { if ($(id)) $(id).disabled = on; }); },
 });
 load()
   .then(() => { $("cv").value = state.cv; renderCvFile(); renderHist(); })

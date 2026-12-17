@@ -2,6 +2,8 @@
 // Fills the design template (css/cv-template.css) with a CV document.
 //   renderCvPage(doc, { editable, onEdit })  → a page element for the preview
 //   printCvAsPdf(doc, fileTitle)              → opens the browser's "Save as PDF"
+//   renderLetterPage(doc, text) / printLetterAsPdf(doc, text, fileTitle)
+//                                              → the cover letter with the same header
 // Text is always set with textContent, so CV text can never inject HTML.
 // ─────────────────────────────────────────────────────────────
 
@@ -180,6 +182,37 @@ export function setByPath(doc, path, value) {
  * In the print window choose "Save as PDF". fileTitle becomes the suggested file name.
  */
 export function printCvAsPdf(rawDoc, fileTitle) {
+  return printPage(() => renderCvPage(rawDoc), fileTitle);
+}
+
+/**
+ * A cover letter page: the same header as your CV (name, headline, contact),
+ * then today's date and the letter.
+ */
+export function renderLetterPage(rawDoc, text) {
+  const doc = normalizeCvDoc(rawDoc);
+  const page = renderCvPage({ name: doc.name, headline: doc.headline, contact: doc.contact });
+  page.querySelector(".cv-head")?.nextElementSibling?.remove(); // keep only the header
+  page.classList.add("cl-page");
+  const body = document.createElement("div");
+  body.className = "cl-body";
+  const date = document.createElement("p");
+  date.className = "cl-date";
+  date.textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const letter = document.createElement("div");
+  letter.className = "cl-text";
+  letter.textContent = text || ""; // textContent: the letter can never inject HTML
+  body.append(date, letter);
+  page.append(body);
+  return page;
+}
+
+export function printLetterAsPdf(rawDoc, text, fileTitle) {
+  return printPage(() => renderLetterPage(rawDoc, text), fileTitle);
+}
+
+// Open one page alone in a new tab and show the print window.
+function printPage(buildPage, fileTitle) {
   const win = window.open("", "_blank");
   if (!win) return false; // pop-up blocked
   const d = win.document;
@@ -190,7 +223,7 @@ export function printCvAsPdf(rawDoc, fileTitle) {
 <style>body{margin:0;background:#fff}</style></head><body></body></html>`);
   d.close();
   d.title = fileTitle; // the browser suggests this as the PDF file name
-  d.body.append(d.importNode(renderCvPage(rawDoc), true));
+  d.body.append(d.importNode(buildPage(), true));
 
   // Wait for both stylesheets and the font, then open the print window.
   // (At most 4 seconds, so it still works offline, just with a fallback font.)

@@ -122,6 +122,26 @@
       <div class="approve-bar" id="approveBar"></div>
     </div>
 
+    <!-- COVER LETTER (optional). Real facts from your CV only. -->
+    <div class="card" id="letter" style="margin-top:16px">
+      <div class="research-head">
+        <div>
+          <h2>Cover letter <span class="muted small">(optional)</span></h2>
+          <p class="muted small" id="clStatus">A short letter for this job that uses only facts from your CV. About 2–3 cents.</p>
+        </div>
+        <button class="btn ghost" id="clGo" type="button">Write cover letter</button>
+      </div>
+      <div id="clAlerts"></div>
+      <div id="clBody" hidden>
+        <label for="clText">Your letter. Read it and edit anything you like.<textarea id="clText" class="cl-edit"></textarea></label>
+        <div class="bar">
+          <button class="btn" id="clPdf" type="button">Download PDF</button>
+          <button class="btn ghost" id="clCopy" type="button">Copy text</button>
+          <button class="btn ghost" id="clDoc" type="button">Word</button>
+        </div>
+      </div>
+    </div>
+
     <p class="cost" id="cost" style="margin-top:14px"></p>
   </section>
 
