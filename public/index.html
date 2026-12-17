@@ -19,14 +19,14 @@
   <div class="alert" id="alert" role="alert" hidden></div>
 
   <section aria-label="Your CV and the job" class="grid">
-    <div class="card">
+    <div class="card cv-card">
       <h2>Your CV</h2>
       <div class="filepick">
         <input id="cvfile" class="sr-only" type="file" accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
         <label class="btn ghost" for="cvfile">Upload CV file</label>
         <span id="cvFileName" class="muted small">PDF, Word (.docx) or .txt, or paste below</span>
       </div>
-      <label for="cv">CV text<textarea id="cv" placeholder="Paste your full CV as text, or upload the PDF / Word file above."></textarea></label>
+      <label for="cv" class="cv-fill">CV text<textarea id="cv" placeholder="Paste your full CV as text, or upload the PDF / Word file above."></textarea></label>
     </div>
     <div class="card">
       <h2>The job</h2>
