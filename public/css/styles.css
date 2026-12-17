@@ -125,3 +125,13 @@ label.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--i
 .approved-mark{font-weight:700;color:var(--ok)}
 .pill.you{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}
 .diffbox{position:relative}
+/* Upload button with the chosen file's name next to it */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+.filepick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.filepick label.btn{display:inline-block;cursor:pointer;margin:0;font-size:14px;color:var(--ink)}
+.filepick input:focus-visible + label{outline:2px solid var(--acc);outline-offset:2px}
+.filepick .file-ok{color:var(--ok);font-weight:600}
+/* Job link + its button on one line */
+.urlrow{display:flex;gap:8px;align-items:center;margin:4px 0 10px}
+.urlrow input{flex:1;min-width:0}
+.urlrow .btn{white-space:nowrap}

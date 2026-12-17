@@ -10,6 +10,7 @@ import { store } from "../storage/store.js";
 import { FriendlyError } from "../lib/claude.js";
 import { runResearch } from "../research/researchAgent.js";
 import { importCvFile } from "../import/cvImport.js";
+import { readJobFromLink } from "../import/jobPage.js";
 
 export const api = Router();
 
@@ -34,15 +35,23 @@ api.post("/cv/import", async (req, res) => {
   res.json(await importCvFile(req.body));
 });
 
+// POST /api/job/from-link { url } → { jobTitle, company, description, source, usage }
+// Reads a job post (LinkedIn or any job site) so you don't have to copy it by hand.
+api.post("/job/from-link", async (req, res) => {
+  res.json(await readJobFromLink(req.body?.url));
+});
+
 // GET /api/data → your base CV and all saved versions
 api.get("/data", async (req, res) => {
   const d = await store.read();
-  res.json({ baseCv: d.baseCv, history: d.history });
+  res.json({ baseCv: d.baseCv, baseCvFile: d.baseCvFile || null, history: d.history });
 });
 
-// PUT /api/cv   body: { cv }
+// PUT /api/cv   body: { cv, file?: { name, edited } }   file = which file the CV came from
 api.put("/cv", async (req, res) => {
-  await store.saveBaseCv(String(req.body?.cv || ""));
+  const f = req.body?.file;
+  const file = f === undefined ? undefined : f ? { name: String(f.name || "").slice(0, 200), edited: Boolean(f.edited) } : null;
+  await store.saveBaseCv(String(req.body?.cv || ""), file);
   res.json({ ok: true });
 });
 
