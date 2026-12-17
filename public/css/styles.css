@@ -135,3 +135,7 @@ label.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--i
 .urlrow{display:flex;gap:8px;align-items:center;margin:4px 0 10px}
 .urlrow input{flex:1;min-width:0}
 .urlrow .btn{white-space:nowrap}
+/* The CV box grows to fill its card, so it is as tall as the job card next to it (no empty space) */
+.cv-card{display:flex;flex-direction:column}
+.cv-card .cv-fill{flex:1;display:flex;flex-direction:column}
+.cv-card .cv-fill textarea{flex:1;height:auto;min-height:180px}
