@@ -21,20 +21,26 @@
   <section aria-label="Your CV and the job" class="grid">
     <div class="card">
       <h2>Your CV</h2>
-      <label for="cvfile">Upload your CV (PDF, Word .docx or .txt), or paste below<input id="cvfile" type="file" accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"></label>
+      <div class="filepick">
+        <input id="cvfile" class="sr-only" type="file" accept=".pdf,.docx,.doc,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain">
+        <label class="btn ghost" for="cvfile">Upload CV file</label>
+        <span id="cvFileName" class="muted small">PDF, Word (.docx) or .txt, or paste below</span>
+      </div>
       <label for="cv">CV text<textarea id="cv" placeholder="Paste your full CV as text, or upload the PDF / Word file above."></textarea></label>
     </div>
     <div class="card">
       <h2>The job</h2>
+      <label for="jobUrl">Job link (LinkedIn or any job site)</label>
+      <div class="urlrow">
+        <input id="jobUrl" type="url" placeholder="https://… paste the link to the job post">
+        <button class="btn ghost" id="jobGet" type="button">Get job details</button>
+      </div>
       <div class="row">
         <label for="company">Company<input id="company" type="text" placeholder="Company name"></label>
         <label for="role">Job title<input id="role" type="text" placeholder="Job title"></label>
       </div>
-      <div class="row">
-        <label for="jobUrl">Job link (optional)<input id="jobUrl" type="url" placeholder="https://… link to the job post"></label>
-        <label for="website">Company website (optional)<input id="website" type="url" placeholder="Helps find the right company"></label>
-      </div>
-      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements. If you research with a job link, this can be filled in for you."></textarea></label>
+      <label for="website">Company website (optional)<input id="website" type="url" placeholder="Helps the research find the right company"></label>
+      <label for="jd">Job description<textarea id="jd" placeholder="Paste the full job post here: responsibilities and requirements. Or paste the job link above and select Get job details."></textarea></label>
     </div>
   </section>
 

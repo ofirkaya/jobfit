@@ -13,7 +13,7 @@ import { initResearch, getResearchForTailoring, setResearchLocked } from "./rese
 // Your CV and history are saved by the server in data/jobfit.json.
 // "jobfit-v1" is the OLD browser storage; it is moved to the file once, then cleared.
 const OLD_BROWSER_KEY = "jobfit-v1";
-const state = { cv: "", hist: [] };
+const state = { cv: "", cvFile: null, hist: [] };
 let cur = null; // the job you are working on right now
 let busy = false;
 let settings = { approvalScore: 80, maxFixRounds: 2 };
@@ -42,6 +42,7 @@ async function load() {
   await moveOldBrowserData();
   const d = await callApi("data");
   state.cv = d.baseCv || "";
+  state.cvFile = d.baseCvFile || null;
   state.hist = d.history || [];
 }
 
@@ -58,7 +59,7 @@ async function moveOldBrowserData() {
 // Save helpers. A failed save shows the red message but never loses what is on screen.
 async function saveCv(cv) {
   state.cv = cv;
-  try { await callApi("cv", { cv }, "PUT"); } catch (e) { showError("Could not save your CV: " + e.message); }
+  try { await callApi("cv", { cv, file: state.cvFile }, "PUT"); } catch (e) { showError("Could not save your CV: " + e.message); }
 }
 async function saveVersion(v) {
   try { await callApi(`history/${v.id}`, v, "PUT"); } catch (e) { showError("Could not save this version: " + e.message); }
@@ -484,7 +485,11 @@ $("cvfile").onchange = function () {
 
   const r = new FileReader();
   if (/\.(txt|md)$/i.test(f.name) || f.type === "text/plain") {
-    r.onload = () => { $("cv").value = String(r.result || ""); saveCv($("cv").value); say("Your CV was loaded."); };
+    r.onload = () => {
+      $("cv").value = String(r.result || "");
+      state.cvFile = { name: f.name, edited: false }; renderCvFile();
+      saveCv($("cv").value); say("Your CV was loaded.");
+    };
     r.readAsText(f);
     return;
   }
@@ -497,6 +502,7 @@ $("cvfile").onchange = function () {
       const data = String(r.result).split(",")[1] || ""; // "data:...;base64,XXXX" → "XXXX"
       const out = await callApi("cv/import", { fileName: f.name, data });
       $("cv").value = out.text;
+      state.cvFile = { name: f.name, edited: false }; renderCvFile();
       await saveCv(out.text);
       const cost = out.usage ? ` Cost: ~${out.usage.costUsd.toFixed(3)}.` : "";
       say(`Your CV was read from ${f.name}. Please check the text below is complete and correct.${cost}`);
@@ -508,15 +514,55 @@ $("cvfile").onchange = function () {
   };
   r.readAsDataURL(f);
 };
+// Show which file your CV came from, next to the upload button.
+function renderCvFile() {
+  const span = $("cvFileName");
+  span.textContent = "";
+  if (!state.cvFile?.name) { span.textContent = "PDF, Word (.docx) or .txt, or paste below"; return; }
+  span.append(el("span", "file-ok", "✓ " + state.cvFile.name));
+  if (state.cvFile.edited) span.append(" (you edited the text since)");
+}
+
 let typingTimer;
 // Save your CV a moment after you stop typing (not on every key)
 $("cv").oninput = () => {
+  if (state.cvFile && !state.cvFile.edited) { state.cvFile.edited = true; renderCvFile(); }
   clearTimeout(typingTimer);
   typingTimer = setTimeout(() => { if (!$("cv").value.startsWith("EXAMPLE CV (not real)")) saveCv($("cv").value); }, 800);
 };
+// "Get job details": read the job title, company and description from the job link.
+$("jobGet").onclick = async () => {
+  if (busy) return;
+  const url = $("jobUrl").value.trim();
+  if (!url) { say("Paste the link to the job first."); $("jobUrl").focus(); return; }
+  $("jobGet").disabled = true;
+  say("Reading the job page…");
+  try {
+    const r = await callApi("job/from-link", { url });
+    // Don't silently overwrite something you typed yourself.
+    const typed = $("jd").value.trim();
+    if (typed && typed !== r.description && !confirm("Replace the job title, company and description you already have with the ones from this link?")) {
+      say("Kept your own job details."); return;
+    }
+    $("role").value = r.jobTitle || $("role").value;
+    $("company").value = r.company || $("company").value;
+    $("jd").value = r.description;
+    $("jobUrl").value = r.url;
+    $("company").dispatchEvent(new Event("input")); // lets the research panel find saved research
+    const how = r.source === "job-card" ? "read directly from the page (free)" : `read by Claude (~${r.usage.costUsd.toFixed(3)})`;
+    const dropped = r.droppedLines ? ` ${r.droppedLines} line(s) were left out because they were not on the page.` : "";
+    say(`Job details filled in: ${how}.${dropped} Please check them.`);
+  } catch (e) {
+    say(""); showError(e.message);
+  } finally {
+    $("jobGet").disabled = false;
+  }
+};
+
 $("go").onclick = start;
 $("ex").onclick = () => {
   $("cv").value = ["EXAMPLE CV (not real)", "Dana Levi", "Tel Aviv | dana.example@mail.com", "", "SUMMARY", "Junior web developer with two years of experience building websites for small businesses.", "", "EXPERIENCE", "Web Developer, Studio Pixel (2023-2025)", "- Built 12 responsive websites with HTML, CSS and JavaScript.", "- Moved a client shop from WordPress to a custom React front end.", "- Worked with designers in Figma and fixed accessibility issues.", "", "Customer Support, ShopNow (2021-2023)", "- Answered 40 customer chats per day and wrote the team help articles.", "", "EDUCATION", "B.Sc. Information Systems, 2021", "", "SKILLS", "HTML, CSS, JavaScript, React, Git, Figma, English, Hebrew"].join("\n");
+  $("cvFileName").textContent = "Example CV (not saved)";
   $("company").value = "Northwind Apps (example)";
   $("role").value = "Frontend Developer";
   $("jd").value = ["Northwind Apps is hiring a Frontend Developer for our product team.", "", "You will build and maintain our customer web app in React and TypeScript, work closely with designers, and care about accessibility and performance.", "", "Requirements:", "- 2+ years of experience with React", "- Strong JavaScript, HTML and CSS", "- Experience working from Figma designs", "- Familiarity with Git and code review", "- Nice to have: TypeScript, automated testing, REST APIs"].join("\n");
@@ -531,7 +577,7 @@ initResearch({
   onBusy: (on) => { busy = on; ["go", "ex", "fix", "recheck"].forEach((id) => { if ($(id)) $(id).disabled = on; }); },
 });
 load()
-  .then(() => { $("cv").value = state.cv; renderHist(); })
+  .then(() => { $("cv").value = state.cv; renderCvFile(); renderHist(); })
   .catch((e) => { showError("Could not load your saved data: " + e.message); renderHist(); });
 callApi("status")
   .then((s) => {

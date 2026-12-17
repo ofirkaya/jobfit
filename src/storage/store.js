@@ -5,6 +5,7 @@
 // File shape:
 // {
 //   "baseCv":   "your CV text",
+//   "baseCvFile": { name, edited }   the file your CV was uploaded from (or null)
 //   "history":  [ { id, date, company, role, jd, orig, cv, changes, keywords,
 //                   review, fixRound, usage, researchBrief }, ... ]   newest first
 //   "research": { "<company>": { company, createdAt, sections, sources, briefText, ... } }
@@ -75,7 +76,10 @@ export function createStore(file = DEFAULT_FILE) {
   return {
     read,
 
-    saveBaseCv: (cv) => update((d) => { d.baseCv = cv; }),
+    saveBaseCv: (cv, file) => update((d) => {
+      d.baseCv = cv;
+      if (file !== undefined) d.baseCvFile = file; // undefined = keep the file name as it is
+    }),
 
     // Add a new version or replace the one with the same id. Newest first.
     saveVersion: (version) =>

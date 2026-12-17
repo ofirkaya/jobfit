@@ -31,7 +31,16 @@ You can paste your CV as text or upload a file:
 - **Old Word (.doc):** not supported. Open it in Word and save it as .docx or PDF.
 - Maximum file size: 5 MB (`maxUploadBytes` in `src/config.js`).
 
-After uploading, check the text in the box. It becomes your saved base CV.
+After uploading, the file name is shown next to the button. Check the text in the box: it becomes your saved base CV.
+
+## Job details from a link
+
+Paste a job link (LinkedIn or any job site) and select **Get job details**. The job title, company and full description are filled in for you.
+
+- Many job sites include a standard "job card" in the page. The app reads it directly: exact and free.
+- Otherwise Claude copies the job out of the page (about 2–3 cents), and the app checks that every line really appears on the page. Lines that don't are dropped, so nothing is invented.
+- LinkedIn links from search or your feed (`?currentJobId=…`) are changed to the public job page.
+- If a site needs you to log in or blocks the app, you get a message to paste the description instead.
 
 ## Your data
 
@@ -79,7 +88,7 @@ src/
   routes/api.js        URLs the browser calls
   lib/claude.js        the only file that talks to Claude (logging, friendly errors)
   workflow/            FIXED WORKFLOW: tailor → review → fix (not an agent)
-  import/              reads uploaded CV files (Word on this computer, PDF via Claude)
+  import/              reads uploaded CV files (Word, PDF) and job pages from a link
   research/            RESEARCH AGENT: searches the web by itself, within hard limits
   storage/store.js     saves your CV and history to data/jobfit.json
   shared/cvDocument.js the CV split into parts; used by both server and page
