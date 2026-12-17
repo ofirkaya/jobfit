@@ -11,13 +11,14 @@ import { FriendlyError } from "../lib/claude.js";
 import { runResearch } from "../research/researchAgent.js";
 import { importCvFile } from "../import/cvImport.js";
 import { readJobFromLink } from "../import/jobPage.js";
+import { writeCoverLetter } from "../workflow/coverLetter.js";
 
 export const api = Router();
 
 // ── Saving (data/jobfit.json) ───────────────────────────────
 
 // Only these fields of a version are saved. Anything else the browser sends is ignored.
-const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "cvDoc", "changes", "keywords", "review", "fixRound", "usage", "researchBrief", "userApproved", "approvedAt", "editedSinceReview"];
+const VERSION_FIELDS = ["id", "date", "company", "role", "jd", "orig", "cv", "cvDoc", "changes", "keywords", "review", "fixRound", "usage", "researchBrief", "userApproved", "approvedAt", "editedSinceReview", "coverLetter"];
 
 function cleanVersion(body) {
   const id = String(body?.id || "");
@@ -130,4 +131,10 @@ api.post("/fix", async (req, res) => {
 // POST /api/review   body: { cv, company, role, jd, cvDoc }  (or tailoredCv text for old versions)
 api.post("/review", async (req, res) => {
   res.json(await recheck(req.body, { cvDoc: req.body.cvDoc, tailoredCv: req.body.tailoredCv }));
+});
+
+// POST /api/cover-letter   body: the job (cv = your ORIGINAL CV, jd, company, role, research)
+// → { text, flags, claims, usage }
+api.post("/cover-letter", async (req, res) => {
+  res.json(await writeCoverLetter(req.body));
 });

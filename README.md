@@ -22,6 +22,16 @@ You need **Node.js 22.9 or newer** (`node --version`).
 
 `npm test` runs free tests (no API calls).
 
+## Cover letter (optional)
+
+After tailoring, select **Write cover letter** (about 2 cents). The letter:
+
+- uses only facts from your original CV. For each statement about you, Claude must quote the CV line behind it, and the app checks the quote really is in your CV;
+- flags any number that is not in your CV, the job post or the research;
+- uses the research brief only to explain why this company, never as a fact about you.
+
+Anything flagged is shown in yellow. You can edit the letter, then download it as a PDF in your CV design (same header), copy it, or open it in Word. It is saved with the job in your history.
+
 ## Uploading your CV
 
 You can paste your CV as text or upload a file:
